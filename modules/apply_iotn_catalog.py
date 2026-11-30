@@ -41,6 +41,7 @@ import re
 import shutil
 import uuid
 from datetime import datetime
+from tempfile import TemporaryDirectory
 
 import pandas as pd
 from Bio import Entrez
@@ -479,27 +480,21 @@ def gather_additional_dbgap_rows(ids):
     if wanted.empty:
         return pd.DataFrame(), reasons
 
-    # Raw API caches are reused by gather_dbgap_data when present. Clear the
-    # IOTN-only caches so a changed study list is never served stale results
-    os.makedirs(config.IOTN_INTERMED_DIR, exist_ok=True)
-    for cache in [config.IOTN_ADDITIONAL_DBGAP_META_PATH,
-                  config.IOTN_ADDITIONAL_DBGAP_SSTR_PATH]:
-        if os.path.exists(cache):
-            os.remove(cache)
+    # The shared gatherer requires files; only the merged study cache is reused.
+    with TemporaryDirectory(prefix='iotn-dbgap-') as work_dir:
+        filtered_csv = os.path.join(work_dir, 'dbgap_additional_input.csv')
+        fetched_csv = os.path.join(work_dir, 'dbgap_additional_fetched.csv')
+        wanted.to_csv(filtered_csv, index=False)
 
-    filtered_csv = os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_additional_input.csv')
-    fetched_csv = os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_additional_fetched.csv')
-    wanted.to_csv(filtered_csv, index=False)
+        gather_dbgap_data(
+            filtered_csv,
+            meta_path=os.path.join(work_dir, 'dbgap_study_metadata.json'),
+            sstr_path=os.path.join(work_dir, 'dbgap_sstr.json'),
+            output_path=fetched_csv,
+            meta_errors_path=config.IOTN_DBGAP_API_ERRORS,
+            sstr_errors_path=config.IOTN_DBGAP_SSTR_ERRORS)
 
-    gather_dbgap_data(
-        filtered_csv,
-        meta_path=config.IOTN_ADDITIONAL_DBGAP_META_PATH,
-        sstr_path=config.IOTN_ADDITIONAL_DBGAP_SSTR_PATH,
-        output_path=fetched_csv,
-        meta_errors_path=config.IOTN_DBGAP_API_ERRORS,
-        sstr_errors_path=config.IOTN_DBGAP_SSTR_ERRORS)
-
-    gathered = pd.read_csv(fetched_csv, dtype=str, keep_default_na=False)
+        gathered = pd.read_csv(fetched_csv, dtype=str, keep_default_na=False)
 
     return gathered, reasons
 

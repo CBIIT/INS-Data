@@ -828,13 +828,11 @@ IOTN_TAGS_CSV = IOTN_INPUT_DIR + "INS_IOTNCatalog_tags_" + IOTN_CATALOG_VERSION 
 # Needed only when additional dbGaP studies exist. Extra rows are ignored
 IOTN_ADDITIONAL_DBGAP_CSV = IOTN_INPUT_DIR + "dbgap_additional_studies_" + IOTN_CATALOG_VERSION + ".csv"
 
-# IOTN intermediates: cached metadata for additional studies, raw dbGaP API results, and pre-edit backups
+# IOTN intermediates: reusable metadata caches for additional studies and pre-edit backups
 IOTN_INTERMED_DIR = INTERMED_DIR + "iotn/" + IOTN_CATALOG_VERSION + "/"
 IOTN_ADDITIONAL_GEO_PATH = IOTN_INTERMED_DIR + "iotn_additional_geo.csv"
 IOTN_ADDITIONAL_SRA_PATH = IOTN_INTERMED_DIR + "iotn_additional_sra.csv"
 IOTN_ADDITIONAL_DBGAP_PATH = IOTN_INTERMED_DIR + "iotn_additional_dbgap.csv"
-IOTN_ADDITIONAL_DBGAP_META_PATH = IOTN_INTERMED_DIR + "dbgap_study_metadata.json"
-IOTN_ADDITIONAL_DBGAP_SSTR_PATH = IOTN_INTERMED_DIR + "dbgap_sstr.json"
 IOTN_BACKUP_DIR = IOTN_INTERMED_DIR + "backup/"
 
 # IOTN reports

@@ -4,6 +4,8 @@ test_apply_iotn_catalog.py
 Pytest test suite for the apply_iotn_catalog.py module.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 from unittest.mock import patch
@@ -260,6 +262,86 @@ class TestApplyTags:
 # ============================================================
 # Additional IOTN studies
 # ============================================================
+
+class TestAdditionalDbgapFiles:
+
+    @pytest.fixture
+    def workspace(self, tmp_path, monkeypatch):
+        intermediate = tmp_path / 'intermediate'
+        intermediate.mkdir()
+        cache_path = intermediate / 'iotn_additional_dbgap.csv'
+        pd.DataFrame([{'accession': 'phs000001', 'name': 'Cached study',
+                       'dataset_uuid': 'existing-uuid'}]).to_csv(cache_path, index=False)
+        input_path = tmp_path / 'download.csv'
+        pd.DataFrame([
+            {col: (accession if col == 'accession' else '')
+             for col in iotn.DBGAP_CSV_REQUIRED_COLS}
+            for accession in ['phs000002.v1.p1', 'phs000099.v1.p1']
+        ]).to_csv(input_path, index=False)
+        reports = tmp_path / 'reports'
+        reports.mkdir()
+        for name, path in {
+            'IOTN_ADDITIONAL_DBGAP_CSV': input_path,
+            'IOTN_INTERMED_DIR': intermediate,
+            'IOTN_ADDITIONAL_DBGAP_PATH': cache_path,
+            'IOTN_DBGAP_API_ERRORS': reports / 'metadata_errors.csv',
+            'IOTN_DBGAP_SSTR_ERRORS': reports / 'sstr_errors.csv',
+        }.items():
+            monkeypatch.setattr(config, name, str(path))
+        return intermediate, cache_path
+
+    def test_keeps_merged_cache_and_removes_handoff_files(self, workspace):
+        intermediate, cache_path = workspace
+        scratch_paths = []
+
+        def gather(input_csv, **paths):
+            download = pd.read_csv(input_csv, keep_default_na=False)
+            assert download.accession.tolist() == ['phs000002.v1.p1']
+            scratch_paths.extend(Path(p) for p in [
+                input_csv, paths['meta_path'], paths['sstr_path'], paths['output_path']])
+            Path(paths['meta_path']).write_text('{}')
+            Path(paths['sstr_path']).write_text('{}')
+            pd.DataFrame([{'accession': 'phs000002', 'name': 'Additional study',
+                           'dataset_uuid': 'new-uuid'}]).to_csv(paths['output_path'], index=False)
+
+        with patch.object(iotn, 'gather_dbgap_data', side_effect=gather) as fetch:
+            rows, reasons = iotn.gather_additional_studies(
+                'dbGaP', {'phs000001', 'phs000002', 'phs000003'})
+            cached, cached_reasons = iotn.gather_additional_studies(
+                'dbGaP', {'phs000001', 'phs000002'})
+
+        assert set(rows.accession) == {'phs000001', 'phs000002'}
+        assert set(reasons) == {'phs000003'}
+        assert 'not in' in reasons['phs000003']
+        pd.testing.assert_frame_equal(rows, cached)
+        assert cached_reasons == {}
+        assert fetch.call_count == 1
+        assert all(not p.exists() for p in scratch_paths)
+        assert list(intermediate.iterdir()) == [cache_path]
+        assert pd.read_csv(cache_path).dataset_uuid.tolist() == ['existing-uuid', 'new-uuid']
+
+    def test_failure_cleans_handoffs_without_losing_cache_or_error_report(self, workspace):
+        intermediate, cache_path = workspace
+        before = cache_path.read_bytes()
+        scratch_dirs = []
+
+        def fail(input_csv, **paths):
+            scratch_dirs.append(Path(input_csv).parent)
+            Path(paths['meta_path']).write_text('{}')
+            Path(paths['sstr_path']).write_text('{}')
+            Path(paths['output_path']).write_text('partial result')
+            Path(paths['meta_errors_path']).write_text('accession,error\nphs000002,failed\n')
+            raise RuntimeError('dbGaP fetch failed')
+
+        with patch.object(iotn, 'gather_dbgap_data', side_effect=fail):
+            with pytest.raises(RuntimeError, match='dbGaP fetch failed'):
+                iotn.gather_additional_studies('dbGaP', {'phs000001', 'phs000002'})
+
+        assert all(not path.exists() for path in scratch_dirs)
+        assert cache_path.read_bytes() == before
+        assert list(intermediate.iterdir()) == [cache_path]
+        assert 'phs000002,failed' in Path(config.IOTN_DBGAP_API_ERRORS).read_text()
+
 
 class TestStandardizeAdditionalRows:
 

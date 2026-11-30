@@ -510,6 +510,7 @@ Inputs in `data/00_input/iotn/` (versions are set by `IOTN_CATALOG_VERSION` in `
     - GEO and SRA studies are gathered by ID from NCBI. `NCBI_EMAIL` and `NCBI_API_KEY` in `.env` are used, as in the GEO and SRA modules
     - dbGaP studies are gathered with `gather_dbgap_data.py` from the matching rows of the Advanced Search CSV. Download it from the [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) and save it as `dbgap_additional_studies_{version}.csv`. A study that cannot be gathered is reported as unresolved and does not stop the run.
     - Gathered rows are cached in `data/01_intermediate/iotn/{version}/`, so re-running after a re-package makes no new API calls. Rows are formatted with the same standardization as packaging
+    - Keep the three reusable caches: `iotn_additional_dbgap.csv`, `iotn_additional_geo.csv`, and `iotn_additional_sra.csv`. The dbGaP filtered input, fetched CSV, and raw API JSONs are temporary handoff files and are automatically removed, including on failure. API error reports remain in `reports/iotn/{version}/`; pre-edit backups remain in the intermediate `backup/` folder
     - Studies gathered this way have no project link, so `funding_source`, `dataset_doc`, and `GPA` are blank unless the tags file supplies them. GEO and SRA `primary_disease` is filled in step 4
 
 4. **Tag listed datasets**
