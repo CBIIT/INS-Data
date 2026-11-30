@@ -1,0 +1,59 @@
+﻿dataset_source_repo,dataset_source_id,title,related_terms,primary_disease,related_diseases,funding_source,dataset_doc,GPA,notes
+dbGaP,phs000452,Melanoma Genome Sequencing Project,IOTN,,,,,,Catalog Cancer Type: Melanoma
+dbGaP,phs001173,National Cancer Institute (NCI) Head and Neck Cancer Study,,,,,,,Catalog Cancer Type: Head and Neck Carcinoma
+dbGaP,phs001534,Pathways Study,IOTN,,,,,,Catalog Cancer Type: Breast Carcinoma
+dbGaP,phs001657,Functional Genomic Landscape of Acute Myeloid Leukemia,ARTNet;DRSN;IOTN,,,,,,Catalog Cancer Type: AML
+dbGaP,phs001807,InTEAM Consortium - Alcoholic Hepatitis,IOTN,,,,,,REVIEW: non-cancer study (alcoholic hepatitis). Delete this row to skip it
+dbGaP,phs001825,Study of 5'UTR Mutations in Prostate Cancer,DRSN;IOTN,,,,,,Catalog Cancer Type: Prostate Carcinoma
+dbGaP,phs001853,Liquid Biopsy Versus Tissue Biopsy to Assess Acquired Resistance and Tumor Heterogeneity in Gastrointestinal Cancers,DRSN;IOTN,,,,,,Catalog Cancer Type: Colorectal Carcinoma
+dbGaP,phs001939,Count Me In - The Metastatic Prostate Cancer Project: A Patient-Driven Research Initiative to Accelerate Metastatic Prostate Cancer Research,IOTN,,,,,,Catalog Cancer Type: Prostate Carcinoma
+dbGaP,phs001988,Molecular Characterization of Prostate Cancer Specimens by Bulk and Single Cell Analysis,IOTN,,,,,,Catalog Cancer Type: Prostate Carcinoma
+dbGaP,phs002065,Integrative Somatic and Germline Molecular Characterization of Genitourinary Cancers,IOTN,,,,,,Catalog Cancer Type: Bladder Carcinoma
+dbGaP,phs002683,Combined Tumor and Immune Signals From Genomes or Transcriptomes Predict Outcomes of Checkpoint Inhibition in Melanoma,DRSN;IOTN,,,,,,Catalog Cancer Type: Melanoma
+dbGaP,phs002818,Intercepting Progression from Pre-Invasive to Invasive Lung Adenocarcinoma,IOTN,,,,,,Catalog Cancer Type: Lung Carcinoma
+GEO,GSE128476,Papillomavirus-Colonized Murine Skin Confers Cancer Resistance,IOTN,Skin Carcinoma,,,,,Catalog Cancer Type: Skin Carcinoma | REVIEW: confirm INS term for Skin Carcinoma
+GEO,GSE147067,Analysis of transcriptional changes induced in PyMT breast tumor by TSLP stimulated CD4+ T cells,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+GEO,GSE147106,Analysis of transcriptional changes induced in TSLP in CD4+ T cells,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+GEO,GSE147626,Deletion of Glutathione S-Transferase Omega 1 Activates Type I Interferon Genes and Downregulates Tissue Factor,IOTN,Multiple Cancer Types,,,,,Catalog Cancer Type: Solid Tumors
+GEO,GSE156117,Analysis of the effect of TSLP stimulated CD4+T cells on epigenetic markers in PyMT primary tumors,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+GEO,GSE173353,Dual BTK/SYK inhibition with CG-806 disrupts B-cell receptor and Bcl-2 signaling networks in mantle cell lymphoma,DRSN;IOTN,Lymphomas,,,,,Catalog Cancer Type: Mantle Cell Lymphoma
+GEO,GSE175744,Recurrent frameshift neoantigen vaccine elicits protective immunity with reduced tumor burden and improved overall survival in a Lynch syndrome mouse model,IOTN,Gastrointestinal Cancer,,,,,Catalog Cancer Type: Gastric Carcinoma | REVIEW: confirm first-listed disease is the best primary_disease
+GEO,GSE193725,Global evolution of the tumor microenvironment associated with progression from preinvasive/minimally invasive to invasive human lung adenocarcinoma,IOTN,Soft Tissue Tumors and Sarcomas,Lung Cancer;Liver Cancer,,,,Catalog Cancer Type: Bone Sarcoma; Lung Carcinoma; Bile Duct Carcinoma | REVIEW: confirm INS term for Bile Duct Carcinoma | REVIEW: confirm first-listed disease is the best primary_disease
+GEO,GSE199240,Inactivation of the splicing factor RBM10 limits EGFR targeted therapy response in EGFR mutant lung cancer,ARTNet;IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+GEO,GSE210704,Gene expression profile at single cell level of FACS sorted CD8+ T cells from subcutaneous MC38 tumors from WT and Susd2-/- mice,IOTN,Colorectal Cancer,,,,,Catalog Cancer Type: Colorectal Carcinoma
+GEO,GSE212179,Gene expression profile magnetic beads sorted CD8+ T cells from naïve splenocytes and OVA257-264 peptide activated splenocytes from WT and Susd2-/- OT-I mice,IOTN,Lymphomas,,,,,Catalog Cancer Type: Lymphoid Cell Neoplasm | REVIEW: confirm INS term for Lymphoid Cell Neoplasm
+GEO,GSE214000,RNA sequencing on the PyMt cell line after culture with test versus control CD4+ T supernatants,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+GEO,GSE220667,PyMT breast cancer treatment with ethanol versus calcipotriol,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+GEO,GSE224707,Identification and Validation of Frameshift Neoantigens for Mismatch-Repair Deficient Lynch Syndrome,IOTN,Colorectal Cancer,,,,,Catalog Cancer Type: Colorectal Carcinoma
+GEO,GSE237536,Effect of carcinogen exposure on gene expression of tumor-associated macrophages,IOTN,,,,,,REVIEW: no catalog Cancer Type. INS has Not Reported. Fill primary_disease if known
+GEO,GSE238156,FLT3-ITD mutation expands dendritic cells and alters CD4+ T cells in acute myeloid leukemia,ARTNet;IOTN,Leukemias,,,,,Catalog Cancer Type: AML
+GEO,GSE248378,Neoadjuvant durvalumab plus radiation versus durvalumab alone in stages I-III non-small cell lung cancer: survival outcomes and molecular correlates of a randomized phase II trial,IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+GEO,GSE253564,Features associated with enhanced proliferation define lung tumors that respond to dual immune checkpoint and radiation therapy,IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+GEO,GSE262030,Pharmacogenomic synthetic lethal screens reveal hidden vulnerabilities and new therapeutic approaches for treatment of NF1-associated tumor,IOTN,Brain Cancer,,,,,Catalog Cancer Type: Nervous System Neoplasm
+GEO,GSE301392,Elucidating the Mechanisms of SA-4-1BBL Immunoprevention Through Advanced Informatics Approaches,,,,,,,REVIEW: no catalog Cancer Type or Network. Will be Not Reported unless primary_disease is filled in
+GEO,GSE306088,Microbiome Modulation Uncouples Efficacy and Toxicity Induced by Programmed Death-1/Programmed Death-Ligand1 Blockade in multiple myeloma,,Gastrointestinal Cancer,Lymphomas,,,,Catalog Cancer Type: Gastric Carcinoma; Lymphoid Cell Neoplasm | REVIEW: confirm INS term for Lymphoid Cell Neoplasm | REVIEW: confirm first-listed disease is the best primary_disease
+GEO,GSE310041,Bulk RNA-Seq of head and neck squamous cell carcinomas,IOTN,Head and Neck Cancer,,,,,Catalog Cancer Type: Head and Neck Carcinoma
+GEO,GSE311602,A High-Fiber Plant-Based Diet Delays Progression to Myeloma in Precursor Disorders,,Lymphomas,,,,,Catalog Cancer Type: Lymphoid Cell Neoplasm | REVIEW: confirm INS term for Lymphoid Cell Neoplasm
+GEO,GSE97975,Extra deep sequencing of GL261 and LLC1 murine cell lines for the purpose of fusion detection,IOTN,Brain Cancer,Lung Cancer,,,,Catalog Cancer Type: Central Nervous System Neoplasm; Lung Carcinoma
+SRA,SRP104270,Extra deep sequencing of GL261 and LLC1 murine cell lines for the purpose of fusion detection,IOTN,Brain Cancer,Lung Cancer,,,,Catalog Cancer Type: Central Nervous System Neoplasm; Lung Carcinoma
+SRA,SRP188729,Papillomavirus-Colonized Murine Skin Confers Cancer Resistance,IOTN,Skin Carcinoma,,,,,Catalog Cancer Type: Skin Carcinoma | REVIEW: confirm INS term for Skin Carcinoma
+SRA,SRP252995,Analysis of transcriptional changes induced in PyMT breast tumor by TSLP stimulated CD4+ T cells,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+SRA,SRP253079,Analysis of transcriptional changes induced in TSLP in CD4+ T cells,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+SRA,SRP254303,Deletion of Glutathione S-Transferase Omega 1 Activates Type I Interferon Genes and Downregulates Tissue Factor,IOTN,Multiple Cancer Types,,,,,Catalog Cancer Type: Solid Tumors
+SRA,SRP277218,Analysis of the effect of TSLP stimulated CD4+T cells on epigenetic markers in PyMT primary tumors,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+SRA,SRP321772,Recurrent frameshift neoantigen vaccine elicits protective immunity with reduced tumor burden and improved overall survival in a Lynch syndrome mouse model,IOTN,Gastrointestinal Cancer,,,,,Catalog Cancer Type: Gastric Carcinoma | REVIEW: confirm first-listed disease is the best primary_disease
+SRA,SRP355108,Global evolution of the tumor microenvironment associated with progression from preinvasive/minimally invasive to invasive human lung adenocarcinoma,IOTN,Soft Tissue Tumors and Sarcomas,Lung Cancer;Liver Cancer,,,,Catalog Cancer Type: Bone Sarcoma; Lung Carcinoma; Bile Duct Carcinoma | REVIEW: confirm INS term for Bile Duct Carcinoma | REVIEW: confirm first-listed disease is the best primary_disease
+SRA,SRP358319,"Lineage Recording Reveals the Phylodynamics, Plasticity and Paths of Tumor Evolution",ARTNet;IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+SRA,SRP365464,Inactivation of the splicing factor RBM10 limits EGFR targeted therapy response in EGFR mutant lung cancer,ARTNet;IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+SRA,SRP390411,Gene expression profile at single cell level of FACS sorted CD8+ T cells from subcutaneous MC38 tumors from WT and Susd2-/- mice,IOTN,Colorectal Cancer,,,,,Catalog Cancer Type: Colorectal Carcinoma
+SRA,SRP394464,Gene expression profile magnetic beads sorted CD8+ T cells from naïve splenocytes and OVA257-264 peptide activated splenocytes from WT and Susd2-/- OT-I mice,IOTN,Lymphomas,,,,,Catalog Cancer Type: Lymphoid Cell Neoplasm | REVIEW: confirm INS term for Lymphoid Cell Neoplasm
+SRA,SRP399192,RNA sequencing on the PyMt cell line after culture with test versus control CD4+ T supernatants,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+SRA,SRP412399,PyMT breast cancer treatment with ethanol versus calcipotriol,IOTN,Breast Cancer,,,,,Catalog Cancer Type: Breast Carcinoma
+SRA,SRP421319,Identification and Validation of Frameshift Neoantigens for Mismatch-Repair Deficient Lynch Syndrome,IOTN,Colorectal Cancer,,,,,Catalog Cancer Type: Colorectal Carcinoma
+SRA,SRP432146,Combined Genomic and Transcriptomic Analysis of Lynch Syndrome Colorectal Neoplasia Identifies Recurrent Shared Mutated Neoantigens for Immune Interception,IOTN,Soft Tissue Tumors and Sarcomas,,,,,Catalog Cancer Type: Sarcoma | REVIEW: confirm first-listed disease is the best primary_disease
+SRA,SRP449872,Effect of carcinogen exposure on gene expression of tumor-associated macrophages,IOTN,,,,,,REVIEW: no catalog Cancer Type. INS has Not Reported. Fill primary_disease if known
+SRA,SRP451189,FLT3-ITD mutation expands dendritic cells and alters CD4+ T cells in acute myeloid leukemia,ARTNet;IOTN,Leukemias,,,,,Added by hand: same study as GSE238156 | Catalog Cancer Type: AML
+SRA,SRP473276,Neoadjuvant durvalumab plus radiation versus durvalumab alone in stages I-III non-small cell lung cancer: survival outcomes and molecular correlates of a randomized phase II trial,IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+SRA,SRP484548,Features associated with enhanced proliferation define lung tumors that respond to dual immune checkpoint and radiation therapy,IOTN,Lung Cancer,,,,,Catalog Cancer Type: Lung Carcinoma
+SRA,SRP496707,Pharmacogenomic synthetic lethal screens reveal hidden vulnerabilities and new therapeutic approaches for treatment of NF1-associated tumor,IOTN,Brain Cancer,,,,,Catalog Cancer Type: Nervous System Neoplasm
+SRA,SRP610542,Microbiome Modulation Uncouples Efficacy and Toxicity Induced by Programmed Death-1/Programmed Death-Ligand1 Blockade in multiple myeloma,,Gastrointestinal Cancer,Lymphomas,,,,Catalog Cancer Type: Gastric Carcinoma; Lymphoid Cell Neoplasm | REVIEW: confirm INS term for Lymphoid Cell Neoplasm | REVIEW: confirm first-listed disease is the best primary_disease

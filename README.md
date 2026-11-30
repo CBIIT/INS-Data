@@ -67,6 +67,7 @@ The workflow is supported by additional, independent steps run as needed:
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
+- [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
 - [Process Curated Sources (DCEG Cohorts, NCCR, DCTD)](#process-curated-sources)
 - [Curate Resources](#curate-resources)
 - [Check URL Health](#check-url-health)
@@ -469,6 +470,84 @@ NOTE: This module should be run **after** `package_output_data.py` has produced 
 3. **Save subset clones output**
     - Saves the cloned dataset entries as `dbgap_subset_clones.tsv` in the versioned `data/02_output/dbgap/` directory
 
+## Apply IOTN Catalog Tags
+
+**This independent step tags dbGaP, GEO, and SRA datasets that appear in the [IOTN Data Sharing Catalog](https://www.iotnmoonshot.org/en/resources/data-sharing-catalog) and gathers additional IOTN studies that INS does not have yet.** IOTN studies keep their real source repository (dbGaP, GEO, or SRA) as `dataset_source_repo`. "IOTN Catalog" is never used as a source. IOTN studies without a dbGaP, GEO, or SRA ID (e.g. Synapse or Zenodo only) are left out.
+
+The catalog rarely changes, so it is curated **by hand** into a small tags file with one row per study. The module applies that file exactly as written and does no parsing or lookups of the original catalog. See [Curating the IOTN Tags File](#curating-the-iotn-tags-file).
+
+### IOTN Catalog Workflow
+
+All IOTN processing is handled within the `apply_iotn_catalog.py` module and can be run as an independent process with the command:
+
+```bash
+python modules/apply_iotn_catalog.py
+```
+
+NOTE: This is an **overlay on packaged output**. Run it **after** `package_output_data.py` and **before** `build_validation_file.py`. Packaging rebuilds the dbGaP, GEO, and SRA TSVs from intermediate files, so the overlay must be re-run after every packaging run. It is idempotent, and a second run on already tagged files changes nothing.
+
+Command line options:
+
+- `--dry-run`: Compute everything and save reports, but do not edit any `data/02_output` file
+- `--skip-fetch`: Do not gather additional IOTN studies (no API calls)
+- `--refresh-additional`: Ignore cached metadata for additional IOTN studies and gather it again
+- `--skip-clones`: Do not regenerate dbGaP subset clones after the dbGaP file changes
+
+Inputs in `data/00_input/iotn/` (versions are set by `IOTN_CATALOG_VERSION` in `config.py`):
+
+- `INS_IOTNCatalog_tags_{version}.csv`: the hand-curated tags file (required)
+- `dbgap_additional_studies_{version}.csv`: a dbGaP Advanced Search CSV download that includes any additional IOTN dbGaP studies missing from INS (optional; see step 3)
+- `INS_IOTNCatalog_curated_{version}.csv`: the original catalog. It is the source of record for curating the tags file and is not read by the code
+
+1. **Load the tags file and the packaged dbGaP, GEO, and SRA outputs**
+    - Reads and validates the tags file (cp1252 or UTF-8). Every problem is listed with its Excel row number, and nothing is edited until the file is clean
+    - Uses the curated clean dbGaP and SRA files when they exist, as `package_output_data.py` does
+
+2. **Find additional IOTN studies missing from INS**
+    - Compares the tags file's IDs to `dataset_source_id` in each output. Results are saved to `reports/iotn/{version}/iotn_coverage.csv` (`in_ins`, `added`, or `unresolved` for every tags file row)
+
+3. **Gather additional IOTN studies**
+    - GEO and SRA studies are gathered by ID from NCBI. `NCBI_EMAIL` and `NCBI_API_KEY` in `.env` are used, as in the GEO and SRA modules
+    - dbGaP studies are gathered with `gather_dbgap_data.py` from the matching rows of the Advanced Search CSV. Download it from the [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) and save it as `dbgap_additional_studies_{version}.csv`. A study that cannot be gathered is reported as unresolved and does not stop the run.
+    - Gathered rows are cached in `data/01_intermediate/iotn/{version}/`, so re-running after a re-package makes no new API calls. Rows are formatted with the same standardization as packaging
+    - Studies gathered this way have no project link, so `funding_source`, `dataset_doc`, and `GPA` are blank unless the tags file supplies them. GEO and SRA `primary_disease` is filled in step 4
+
+4. **Tag listed datasets**
+    - Appends the row's `related_terms` to the record's `related_terms` (e.g. `existing;terms;ARTNet;IOTN`)
+    - Appends the IOTN catalog link to `study_links`
+    - For GEO and SRA records with no `primary_disease` (blank or `Not Reported`), uses the row's `primary_disease` and appends its `related_diseases`. Existing diseases and all dbGaP diseases are never changed
+    - Values already present are not repeated, and the existing list separator is kept
+    - Prints a warning when a GEO series and the SRA study that links to it are not both in the tags file, and a note when a disease term is not used as a `primary_disease` anywhere in INS (typo check). Neither changes any data
+
+5. **Save outputs and refresh dependents**
+    - Backs up each file before editing it to `data/01_intermediate/iotn/{version}/backup/`, and only rewrites files that changed
+    - Regenerates `_md5.txt` when GEO or SRA changed, and regenerates dbGaP subset clones when dbGaP changed
+    - Saves `iotn_changes.csv` (every edited field with old and new values, and the tags file row that caused it) to `reports/iotn/{version}/` for review
+
+### Curating the IOTN Tags File
+
+Build `INS_IOTNCatalog_tags_{version}.csv` once per catalog version (save as **CSV UTF-8** from Excel). Everything the code would otherwise have to interpret is decided here:
+
+| Column | Required | What to enter |
+|---|---|---|
+| `dataset_source_repo` | Yes | `dbGaP`, `GEO`, or `SRA` |
+| `dataset_source_id` | Yes | One clean, version-less ID per row: `phs001657` (not `phs001657.v2.p1`), `GSE262030`, `SRP496707`. No spaces or multiple IDs |
+| `related_terms` | Yes | Final text to append, `;`-separated, no URLs, with `IOTN` last (e.g. `ARTNet;DRSN;IOTN`). Leave blank when the catalog Network is `Other` or blank. The catalog link is still added |
+| `primary_disease` | Yes | GEO/SRA only: the INS `primary_disease` term to use when the record has none. Leave blank for dbGaP |
+| `related_diseases` | Yes | GEO/SRA only: any further INS terms, `;`-separated. Applied only together with `primary_disease` |
+| `funding_source`, `dataset_doc`, `GPA` | No | One-time values for additionally gathered studies only. Blank cells change nothing |
+| `title`, `notes` | No | For your reference. Ignored by the code |
+
+Rules:
+
+1. **One row per study.** Give each dbGaP, GEO, and SRA ID in a catalog row its own row. A study listed on several catalog rows becomes a single row with the networks combined
+2. **Skip catalog rows with no dbGaP, GEO, or SRA ID.** Their absence from the file is how they are left out
+3. **Write the INS disease terms directly.** Replace the catalog Cancer Types with existing INS `primary_disease` terms (for example `Breast Carcinoma` becomes `Breast Cancer`). Put the best primary disease first. Run `--dry-run`: the typo check lists any term INS does not use
+4. **Add both halves of a GEO/SRA pair.** A GEO series and the SRA study that links to it are the same study. List both, and run `--dry-run` to see any pair where only one is listed
+5. **Leave dbGaP diseases blank.** dbGaP studies always keep the diseases dbGaP provides
+
+When the catalog is updated, save the new version, add the new studies (and any changed networks) to a copy of the tags file with the new version in its name, and update `IOTN_CATALOG_VERSION` in `config.py`.
+
 ## Process CTD^2 Datasets
 
 **This independent step processes curated datasets and file metadata from the [Cancer Target Discovery and Development (CTD^2) Network](https://www.cancer.gov/ccg/research/functional-genomics/ctd2).** These datasets are included in INS based on curated input files and are not enriched by APIs or other external resources.
@@ -848,6 +927,18 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     ```
 
     - Review Red and Yellow URLs in the console summary or `reports/url_health/urlHealthReport_{date}.csv` and fix them in the source data as needed
+
+12. **Tag datasets with the IOTN Data Catalog (optional)**
+    - Curate the IOTN tags file as `data/00_input/iotn/INS_IOTNCatalog_tags_{version}.csv` (see [Curating the IOTN Tags File](#curating-the-iotn-tags-file)) and update `IOTN_CATALOG_VERSION` in `config.py`
+    - If the tags file lists dbGaP studies that INS does not have, download an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV that includes them as `data/00_input/iotn/dbgap_additional_studies_{version}.csv`
+    - Run **after** `package_output_data.py` (and after the dbGaP subset clones step, if used), and again after every re-package. Preview first with `--dry-run`:
+
+    ```bash
+    python modules/apply_iotn_catalog.py --dry-run
+    python modules/apply_iotn_catalog.py
+    ```
+
+    - Review `reports/iotn/{version}/` (`iotn_coverage.csv`, `iotn_changes.csv`) and any console warnings, then run `python modules/build_validation_file.py` so the validation file reflects the tagged outputs
 
 ## Testing
 

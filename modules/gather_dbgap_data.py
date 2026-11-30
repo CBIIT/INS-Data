@@ -1034,16 +1034,32 @@ def tag_storage_distribution(dbgap_df:pd.DataFrame) -> pd.DataFrame:
 
 
 
-def gather_dbgap_data(input_csv:str):
+def gather_dbgap_data(input_csv:str,
+                      meta_path:str=None,
+                      sstr_path:str=None,
+                      output_path:str=None,
+                      meta_errors_path:str=None,
+                      sstr_errors_path:str=None):
     """Gather dbGaP study data from multiple sources.
 
     Args:
         input_csv (str): Filepath of CSV containing download of studies of 
             interest from the dbGaP Advanced Search UI
+        meta_path, sstr_path, output_path, meta_errors_path, sstr_errors_path
+            (str, optional): Alternate locations for the raw API results,
+            gathered dataset CSV, and API error reports. Each defaults to its
+            config.py path, so a side run (e.g. a handful of extra studies)
+            does not overwrite the main dbGaP intermediates.
 
     Returns:
         None. Exports a csv of dbGaP datasets
     """
+
+    meta_path = meta_path or config.DBGAP_META_INTERMED_PATH
+    sstr_path = sstr_path or config.DBGAP_SSTR_INTERMED_PATH
+    output_path = output_path or config.DBGAP_INTERMED_PATH
+    meta_errors_path = meta_errors_path or config.DBGAP_META_ERRORS
+    sstr_errors_path = sstr_errors_path or config.DBGAP_SSTR_ERRORS
 
     print(f"\n---\nDATASETS - dbGaP:\n"
         f"Gathering, formatting, and saving dbGaP dataset metadata...\n---\n")
@@ -1070,12 +1086,12 @@ def gather_dbgap_data(input_csv:str):
     # Get raw responses from the dbGaP Study Metadata API and store as file
     build_bulk_raw_dbgap_api_data(phs_list, 
                                   'study_metadata',
-                                  config.DBGAP_META_INTERMED_PATH,
-                                  config.DBGAP_META_ERRORS)
+                                  meta_path,
+                                  meta_errors_path)
 
     # Process Study Metadata
     metadata_df = build_dbgap_df_from_json('study_metadata',
-                                           config.DBGAP_META_INTERMED_PATH)
+                                           meta_path)
 
 
     print(f"\nProcessing dbGaP SSTR API results...\n")
@@ -1083,11 +1099,11 @@ def gather_dbgap_data(input_csv:str):
     # Get raw responses from the dbGaP SSTR API and store as file
     build_bulk_raw_dbgap_api_data(phs_list, 
                                   'sstr_summary',
-                                  config.DBGAP_SSTR_INTERMED_PATH,
-                                  config.DBGAP_SSTR_ERRORS)
+                                  sstr_path,
+                                  sstr_errors_path)
     
     sstr_df = build_dbgap_df_from_json('sstr_summary',
-                                       config.DBGAP_SSTR_INTERMED_PATH)
+                                       sstr_path)
 
 
     print(f"\nMerging dbGaP data from multiple sources...")
@@ -1146,9 +1162,10 @@ def gather_dbgap_data(input_csv:str):
     dbgap_df = tag_storage_distribution(dbgap_df)
 
     # Export final merged df as CSV 
-    dbgap_df.to_csv(config.DBGAP_INTERMED_PATH, index=False, na_rep='')
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    dbgap_df.to_csv(output_path, index=False, na_rep='')
 
-    print(f"\nSuccess! dbGaP data saved to {config.DBGAP_INTERMED_PATH}.\n")
+    print(f"\nSuccess! dbGaP data saved to {output_path}.\n")
 
 
 

@@ -90,6 +90,11 @@ def main():
     # Final packaging steps to store output files as TSVs
     package_output_data()
 
+    # OPTIONAL STEP: IOTN CATALOG TAGS
+    # After packaging, tag dbGaP/GEO/SRA outputs with the IOTN Data Catalog and
+    # gather additional IOTN studies INS lacks by running `modules/apply_iotn_catalog.py`
+    # independently. Re-run after every packaging run (it edits packaged TSVs)
+
     # STEP 10: VALIDATE
     # Create report for QA testing of data within site UI
     build_validation_file()

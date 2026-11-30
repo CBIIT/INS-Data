@@ -806,6 +806,45 @@ SRA_OUTPUT_CURATED_CLEANED = OUTPUT_GATHERED_DIR +"/"+ "sra_datasets_curated_cle
 SRA_DROPPED_STUDIES_PATH = REPORTS_GATHERED_DIR +"/"+ "sra_dropped_studies.csv"
 
 
+# IOTN DATA CATALOG
+# Overlay applied AFTER package_output_data.py. Tags existing dbGaP/GEO/SRA datasets
+# with IOTN catalog info and gathers IOTN studies not yet in INS (apply_iotn_catalog.py)
+
+# Version (date) of the curated IOTN tags CSV. Must match the input filename suffix
+IOTN_CATALOG_VERSION = "20261124"      # <-- CHANGE VERSION HERE
+
+# Link added to study_links of every tagged dataset
+IOTN_CATALOG_URL = "https://www.iotnmoonshot.org/en/resources/data-sharing-catalog"
+
+# IOTN inputs
+IOTN_INPUT_DIR = INPUT_DIR + "iotn/"
+
+# Hand-curated, one row per dbGaP/GEO/SRA study (see README "Apply IOTN Catalog Tags").
+# Columns: dataset_source_repo, dataset_source_id, related_terms, primary_disease, related_diseases
+# plus optional funding_source, dataset_doc, GPA (used only for additionally gathered studies)
+IOTN_TAGS_CSV = IOTN_INPUT_DIR + "INS_IOTNCatalog_tags_" + IOTN_CATALOG_VERSION + ".csv"
+
+# dbGaP Advanced Search CSV download that includes the IOTN dbGaP studies missing from INS.
+# Needed only when additional dbGaP studies exist. Extra rows are ignored
+IOTN_ADDITIONAL_DBGAP_CSV = IOTN_INPUT_DIR + "dbgap_additional_studies_" + IOTN_CATALOG_VERSION + ".csv"
+
+# IOTN intermediates: cached metadata for additional studies, raw dbGaP API results, and pre-edit backups
+IOTN_INTERMED_DIR = INTERMED_DIR + "iotn/" + IOTN_CATALOG_VERSION + "/"
+IOTN_ADDITIONAL_GEO_PATH = IOTN_INTERMED_DIR + "iotn_additional_geo.csv"
+IOTN_ADDITIONAL_SRA_PATH = IOTN_INTERMED_DIR + "iotn_additional_sra.csv"
+IOTN_ADDITIONAL_DBGAP_PATH = IOTN_INTERMED_DIR + "iotn_additional_dbgap.csv"
+IOTN_ADDITIONAL_DBGAP_META_PATH = IOTN_INTERMED_DIR + "dbgap_study_metadata.json"
+IOTN_ADDITIONAL_DBGAP_SSTR_PATH = IOTN_INTERMED_DIR + "dbgap_sstr.json"
+IOTN_BACKUP_DIR = IOTN_INTERMED_DIR + "backup/"
+
+# IOTN reports
+IOTN_REPORTS_DIR = "reports/iotn/" + IOTN_CATALOG_VERSION + "/"
+IOTN_COVERAGE_REPORT = IOTN_REPORTS_DIR + "iotn_coverage.csv"
+IOTN_CHANGES_REPORT = IOTN_REPORTS_DIR + "iotn_changes.csv"
+IOTN_DBGAP_API_ERRORS = IOTN_REPORTS_DIR + "api_errors_study_metadata.csv"
+IOTN_DBGAP_SSTR_ERRORS = IOTN_REPORTS_DIR + "api_errors_sstr.csv"
+
+
 # CEDCD
 
 # CEDCD input file provided by CEDCD team 
