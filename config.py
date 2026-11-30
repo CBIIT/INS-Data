@@ -807,8 +807,8 @@ SRA_DROPPED_STUDIES_PATH = REPORTS_GATHERED_DIR +"/"+ "sra_dropped_studies.csv"
 
 
 # IOTN DATA CATALOG
-# Overlay applied AFTER package_output_data.py. Tags existing dbGaP/GEO/SRA datasets
-# with IOTN catalog info and gathers IOTN studies not yet in INS (apply_iotn_catalog.py)
+# Run apply_iotn_catalog_tags.py after packaging to gather additional studies and
+# save an IOTN-only overlay. Later packaging reuses it at the source TSV writers.
 
 # Version (date) of the curated IOTN tags CSV. Must match the input filename suffix
 IOTN_CATALOG_VERSION = "20261124"      # <-- CHANGE VERSION HERE
@@ -828,11 +828,10 @@ IOTN_TAGS_CSV = IOTN_INPUT_DIR + "INS_IOTNCatalog_tags_" + IOTN_CATALOG_VERSION 
 # Needed only when additional dbGaP studies exist. Extra rows are ignored
 IOTN_ADDITIONAL_DBGAP_CSV = IOTN_INPUT_DIR + "dbgap_additional_studies_" + IOTN_CATALOG_VERSION + ".csv"
 
-# IOTN intermediates: reusable metadata caches for additional studies and pre-edit backups
+# Retained IOTN-only metadata in packaged schema, before adding tags.
+# Copy the overlay forward when changing the catalog version to preserve UUIDs.
 IOTN_INTERMED_DIR = INTERMED_DIR + "iotn/" + IOTN_CATALOG_VERSION + "/"
-IOTN_ADDITIONAL_GEO_PATH = IOTN_INTERMED_DIR + "iotn_additional_geo.csv"
-IOTN_ADDITIONAL_SRA_PATH = IOTN_INTERMED_DIR + "iotn_additional_sra.csv"
-IOTN_ADDITIONAL_DBGAP_PATH = IOTN_INTERMED_DIR + "iotn_additional_dbgap.csv"
+IOTN_OVERLAY_PATH = IOTN_INTERMED_DIR + "iotn_overlay.tsv"
 IOTN_BACKUP_DIR = IOTN_INTERMED_DIR + "backup/"
 
 # IOTN reports

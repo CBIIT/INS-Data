@@ -91,9 +91,8 @@ def main():
     package_output_data()
 
     # OPTIONAL STEP: IOTN CATALOG TAGS
-    # After packaging, tag dbGaP/GEO/SRA outputs with the IOTN Data Catalog and
-    # gather additional IOTN studies INS lacks by running `modules/apply_iotn_catalog.py`
-    # independently. Re-run after every packaging run (it edits packaged TSVs)
+    # Run modules.apply_iotn_catalog_tags after packaging to gather missing IOTN studies.
+    # Later packaging preserves enrichment using the saved IOTN-only overlay.
 
     # STEP 10: VALIDATE
     # Create report for QA testing of data within site UI

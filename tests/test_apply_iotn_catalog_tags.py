@@ -1,7 +1,7 @@
 """
-test_apply_iotn_catalog.py
+test_apply_iotn_catalog_tags.py
 
-Pytest test suite for the apply_iotn_catalog.py module.
+Pytest test suite for apply_iotn_catalog_tags.py and preserve_iotn_overlay.py.
 """
 
 from pathlib import Path
@@ -11,18 +11,17 @@ import pytest
 from unittest.mock import patch
 
 import config
-from modules import apply_iotn_catalog as iotn
-from modules.apply_iotn_catalog import (
+from modules import preserve_iotn_overlay as iotn
+from modules import apply_iotn_catalog_tags as application
+from modules.preserve_iotn_overlay import (
     append_delimited,
-    apply_iotn_catalog,
+    compose_frames,
     apply_tags,
     find_missing_siblings,
     find_unknown_diseases,
     normalize_id,
-    plain_value,
-    read_iotn_tags,
-    standardize_additional_rows,
 )
+from modules.apply_iotn_catalog_tags import plain_value
 
 
 CATALOG_URL = config.IOTN_CATALOG_URL
@@ -46,8 +45,14 @@ def make_tags_csv(path, rows, extra_columns=()):
 def make_output(rows):
     """Build a packaged-output-style DataFrame from dicts (all text)."""
     columns = ['dataset_source_id', 'primary_disease', 'related_diseases',
-               'related_terms', 'study_links', 'funding_source']
+               'related_terms', 'study_links', 'funding_source',
+               'dataset_uuid', 'dataset_source_repo']
     return pd.DataFrame([{c: r.get(c, '') for c in columns} for r in rows])
+
+
+def read_iotn_tags(path):
+    return iotn.validate_iotn_tags(
+        pd.read_csv(path, dtype=str, keep_default_na=False), path)
 
 
 def tag(source, source_id, terms='', primary='', related='', file_row=2, **extra):
@@ -153,7 +158,7 @@ class TestFindUnknownDiseases:
         tags = {**tag('GEO', 'GSE1', primary='lung cancer', related='Breast Cancer;Skin Carcinoma'),
                 **tag('SRA', 'SRP1', primary='Leukemia')}
 
-        assert find_unknown_diseases(tags, frames) == ['Leukemia', 'Skin Carcinoma']
+        assert find_unknown_diseases(tags, frames) == ['Skin Carcinoma']
 
 
 # ============================================================
@@ -269,13 +274,14 @@ class TestAdditionalDbgapFiles:
     def workspace(self, tmp_path, monkeypatch):
         intermediate = tmp_path / 'intermediate'
         intermediate.mkdir()
-        cache_path = intermediate / 'iotn_additional_dbgap.csv'
+        cache_path = intermediate / 'iotn_overlay.tsv'
         pd.DataFrame([{'accession': 'phs000001', 'name': 'Cached study',
-                       'dataset_uuid': 'existing-uuid'}]).to_csv(cache_path, index=False)
+                       'dataset_uuid': '00000000-0000-0000-0000-000000000001',
+                       'dataset_source_repo': 'dbGaP'}]).to_csv(cache_path, index=False)
         input_path = tmp_path / 'download.csv'
         pd.DataFrame([
             {col: (accession if col == 'accession' else '')
-             for col in iotn.DBGAP_CSV_REQUIRED_COLS}
+             for col in application.DBGAP_CSV_REQUIRED_COLS}
             for accession in ['phs000002.v1.p1', 'phs000099.v1.p1']
         ]).to_csv(input_path, index=False)
         reports = tmp_path / 'reports'
@@ -283,14 +289,14 @@ class TestAdditionalDbgapFiles:
         for name, path in {
             'IOTN_ADDITIONAL_DBGAP_CSV': input_path,
             'IOTN_INTERMED_DIR': intermediate,
-            'IOTN_ADDITIONAL_DBGAP_PATH': cache_path,
+            'IOTN_OVERLAY_PATH': cache_path,
             'IOTN_DBGAP_API_ERRORS': reports / 'metadata_errors.csv',
             'IOTN_DBGAP_SSTR_ERRORS': reports / 'sstr_errors.csv',
         }.items():
             monkeypatch.setattr(config, name, str(path))
         return intermediate, cache_path
 
-    def test_keeps_merged_cache_and_removes_handoff_files(self, workspace):
+    def test_filters_download_and_removes_handoffs_without_editing_overlay(self, workspace):
         intermediate, cache_path = workspace
         scratch_paths = []
 
@@ -302,23 +308,22 @@ class TestAdditionalDbgapFiles:
             Path(paths['meta_path']).write_text('{}')
             Path(paths['sstr_path']).write_text('{}')
             pd.DataFrame([{'accession': 'phs000002', 'name': 'Additional study',
-                           'dataset_uuid': 'new-uuid'}]).to_csv(paths['output_path'], index=False)
+                           'description': 'Study description', 'dataset_source_repo': 'dbGaP',
+                           'dataset_uuid': '00000000-0000-0000-0000-000000000002'}]).to_csv(
+                               paths['output_path'], index=False)
 
-        with patch.object(iotn, 'gather_dbgap_data', side_effect=gather) as fetch:
-            rows, reasons = iotn.gather_additional_studies(
-                'dbGaP', {'phs000001', 'phs000002', 'phs000003'})
-            cached, cached_reasons = iotn.gather_additional_studies(
-                'dbGaP', {'phs000001', 'phs000002'})
+        before = cache_path.read_bytes()
+        with patch.object(application, 'gather_dbgap_data', side_effect=gather) as fetch:
+            rows, reasons = application.gather_additional_dbgap_rows(
+                {'phs000002', 'phs000003'})
 
-        assert set(rows.accession) == {'phs000001', 'phs000002'}
+        assert set(rows.accession) == {'phs000002'}
         assert set(reasons) == {'phs000003'}
         assert 'not in' in reasons['phs000003']
-        pd.testing.assert_frame_equal(rows, cached)
-        assert cached_reasons == {}
         assert fetch.call_count == 1
         assert all(not p.exists() for p in scratch_paths)
         assert list(intermediate.iterdir()) == [cache_path]
-        assert pd.read_csv(cache_path).dataset_uuid.tolist() == ['existing-uuid', 'new-uuid']
+        assert cache_path.read_bytes() == before
 
     def test_failure_cleans_handoffs_without_losing_cache_or_error_report(self, workspace):
         intermediate, cache_path = workspace
@@ -333,9 +338,9 @@ class TestAdditionalDbgapFiles:
             Path(paths['meta_errors_path']).write_text('accession,error\nphs000002,failed\n')
             raise RuntimeError('dbGaP fetch failed')
 
-        with patch.object(iotn, 'gather_dbgap_data', side_effect=fail):
+        with patch.object(application, 'gather_dbgap_data', side_effect=fail):
             with pytest.raises(RuntimeError, match='dbGaP fetch failed'):
-                iotn.gather_additional_studies('dbGaP', {'phs000001', 'phs000002'})
+                application.gather_additional_dbgap_rows({'phs000002'})
 
         assert all(not path.exists() for path in scratch_dirs)
         assert cache_path.read_bytes() == before
@@ -343,104 +348,79 @@ class TestAdditionalDbgapFiles:
         assert 'phs000002,failed' in Path(config.IOTN_DBGAP_API_ERRORS).read_text()
 
 
-class TestStandardizeAdditionalRows:
+class TestOfflineComposition:
 
-    def test_fills_only_nonblank_optional_columns(self):
-        gathered = pd.DataFrame([{'dataset_source_id': 'GSE404', 'funding_source': 'kept',
-                                  'dataset_doc': 'from NCBI'}])
-        output_columns = ['dataset_source_id', 'funding_source', 'dataset_doc', 'GPA']
-        tags = tag('GEO', 'GSE404', funding_source='', dataset_doc='https://doc', GPA='GPA-1')
+    def test_unrelated_source_id_and_metadata_are_not_normalized_by_iotn(self):
+        base = make_output([{'dataset_source_id': 'gse999', 'dataset_uuid': 'normal-uuid',
+                             'related_terms': 'Source term', 'study_links': 'https://example.org/'}])
+        result = compose_frames({'GEO': base}, {}, {})
+        pd.testing.assert_frame_equal(result['frames']['GEO'], base)
 
-        with patch.object(iotn, 'standardize_data', side_effect=lambda df, *_: df):
-            rows = standardize_additional_rows(gathered, 'GEO', output_columns, tags)
+    def test_normal_metadata_wins_but_supplemental_identity_survives_takeover(self):
+        base = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'normal-uuid',
+                             'primary_disease': 'Lung Cancer', 'funding_source': 'Normal funding'}])
+        cached = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'published-uuid',
+                               'primary_disease': 'Breast Cancer', 'funding_source': 'Old funding'}])
+        tags = tag('GEO', 'GSE1', 'IOTN', 'Breast Cancer', funding_source='Override')
 
-        assert rows.iloc[0].to_dict() == {
-            'dataset_source_id': 'GSE404', 'funding_source': 'kept',
-            'dataset_doc': 'https://doc', 'GPA': 'GPA-1'}
+        result = compose_frames({'GEO': base}, tags, {'GEO': cached})
+        row = result['frames']['GEO'].iloc[0]
+        assert len(result['frames']['GEO']) == 1
+        assert row['dataset_uuid'] == 'published-uuid'
+        assert row['primary_disease'] == 'Lung Cancer'
+        assert row['funding_source'] == 'Normal funding'
+        assert result['coverage'].iloc[0]['status'] == 'in_ins'
+        assert base.iloc[0]['dataset_uuid'] == 'normal-uuid'
+
+    def test_fresh_rebuild_retracts_tags_and_additional_records(self):
+        base = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'normal-uuid'}])
+        cached = make_output([{'dataset_source_id': 'GSE404', 'dataset_uuid': 'supplement-uuid',
+                               'funding_source': 'Source funding'}])
+        tags = {**tag('GEO', 'GSE1', 'ARTNet;IOTN', 'Lung Cancer'),
+                **tag('GEO', 'GSE404', 'IOTN', 'Breast Cancer', funding_source='NCI')}
+        first = compose_frames({'GEO': base}, tags, {'GEO': cached})
+        assert first['frames']['GEO'].iloc[1]['funding_source'] == 'NCI'
+
+        revised = compose_frames(
+            {'GEO': base}, tag('GEO', 'GSE1', 'DRSN;IOTN', 'Breast Cancer'),
+            {'GEO': cached})
+        assert revised['frames']['GEO'].dataset_source_id.tolist() == ['GSE1']
+        assert revised['frames']['GEO'].iloc[0]['related_terms'] == 'DRSN;IOTN'
+        assert revised['frames']['GEO'].iloc[0]['primary_disease'] == 'Breast Cancer'
+        removed = compose_frames({'GEO': base}, {}, {'GEO': cached})
+        pd.testing.assert_frame_equal(removed['frames']['GEO'], base)
+
+    def test_missing_study_is_reported_and_inactive_source_is_not_required(self):
+        base = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'normal-uuid'}])
+        tags = {**tag('GEO', 'GSE404'), **tag('SRA', 'SRP2')}
+        result = compose_frames({'GEO': base}, tags, {})
+        assert result['missing'] == ['GEO GSE404']
+        assert result['coverage'].iloc[0]['status'] == 'unresolved'
+        result = compose_frames({'GEO': base}, tag('SRA', 'SRP2'), {})
+        assert result['coverage'].iloc[0]['status'] == 'not_packaged'
+        pd.testing.assert_frame_equal(result['frames']['GEO'], base)
 
 
-# ============================================================
-# End-to-end overlay on synthetic files
-# ============================================================
+class TestOverlayStorage:
 
-class TestApplyIotnCatalogWorkflow:
-
-    @pytest.fixture
-    def workspace(self, tmp_path, monkeypatch):
-        make_tags_csv(tmp_path / 'tags.csv', [
-            {'dataset_source_repo': 'GEO', 'dataset_source_id': 'GSE1',
-             'related_terms': 'ARTNet;IOTN', 'primary_disease': 'Lung Cancer'},
-            {'dataset_source_repo': 'GEO', 'dataset_source_id': 'GSE404',
-             'related_terms': 'IOTN', 'primary_disease': 'Breast Cancer',
-             'related_diseases': 'Lung Cancer', 'funding_source': 'NCI'},
-        ], extra_columns=['funding_source', 'title'])
-
-        geo_path = tmp_path / 'gathered' / 'geo_datasets.tsv'
-        geo_path.parent.mkdir()
-        make_output([{'dataset_source_id': 'GSE1', 'primary_disease': 'Not Reported',
-                      'related_terms': 'Homo sapiens'},
-                     {'dataset_source_id': 'GSE2', 'primary_disease': 'Lung Cancer'}]).to_csv(
-            geo_path, sep='\t', index=False)
-
-        for name, value in {
-            'IOTN_TAGS_CSV': str(tmp_path / 'tags.csv'),
-            'IOTN_BACKUP_DIR': str(tmp_path / 'backups'),
-            'IOTN_COVERAGE_REPORT': str(tmp_path / 'reports' / 'coverage.csv'),
-            'IOTN_CHANGES_REPORT': str(tmp_path / 'reports' / 'changes.csv'),
-            'GEO_OUTPUT_PATH': str(geo_path),
-            'OUTPUT_GATHERED_DIR': str(geo_path.parent),
-            'SRA_OUTPUT_PATH': str(tmp_path / 'missing_sra.tsv'),
-            'SRA_OUTPUT_CURATED_CLEANED': str(tmp_path / 'missing_sra_clean.tsv'),
-            'DBGAP_OUTPUT_CURATED_CLEANED': str(tmp_path / 'missing_dbgap_clean.tsv'),
-            'DBGAP_OUTPUT_PATH': str(tmp_path / 'missing_dbgap.tsv'),
-        }.items():
-            monkeypatch.setattr(config, name, value)
-
-        return tmp_path, geo_path
-
-    def test_dry_run_leaves_outputs_untouched_and_reports_coverage(self, workspace):
-        _, geo_path = workspace
-        before = geo_path.read_bytes()
-
-        result = apply_iotn_catalog(dry_run=True, fetch_additional=False)
-
-        assert geo_path.read_bytes() == before
-        assert len(result['changes']) > 0
-        coverage = result['coverage'].set_index('dataset_source_id')
-        assert coverage.at['GSE1', 'status'] == 'in_ins'
-        assert coverage.at['GSE404', 'status'] == 'unresolved'
-        assert coverage.at['GSE404', 'note'] == 'skipped (--skip-fetch)'
-        assert coverage.at['GSE404', 'iotn_file_row'] == 3
-
-    def test_gathers_additional_study_then_tags_backs_up_and_is_idempotent(self, workspace):
-        tmp_path, geo_path = workspace
-        gathered = pd.DataFrame([{'dataset_source_id': 'GSE404',
-                                  'primary_disease': 'Not Reported',
-                                  'related_terms': 'Mus musculus'}])
-
-        with patch.object(iotn, 'generate_md5_hash_file') as md5, \
-                patch.object(iotn, 'gather_additional_studies',
-                             return_value=(gathered, {})) as gather, \
-                patch.object(iotn, 'standardize_data', side_effect=lambda df, *_: df):
-            result = apply_iotn_catalog()
-            tagged = geo_path.read_bytes()
-            second = apply_iotn_catalog()
-
-        written = pd.read_csv(geo_path, sep='\t', dtype=str, keep_default_na=False)
-        by_id = written.set_index('dataset_source_id')
-        assert by_id.at['GSE1', 'primary_disease'] == 'Lung Cancer'
-        assert by_id.at['GSE1', 'related_terms'] == 'Homo sapiens;ARTNet;IOTN'
-        assert by_id.at['GSE404', 'primary_disease'] == 'Breast Cancer'
-        assert by_id.at['GSE404', 'related_diseases'] == 'Lung Cancer'
-        assert by_id.at['GSE404', 'related_terms'] == 'Mus musculus;IOTN'
-        assert by_id.at['GSE404', 'funding_source'] == 'NCI'
-        assert by_id.at['GSE2', 'study_links'] == ''
-        assert result['final_counts']['GEO'] == 3
-        assert result['coverage'].set_index('dataset_source_id').at['GSE404', 'status'] == 'added'
-        assert len(list((tmp_path / 'backups').iterdir())) == 1
-        assert md5.call_count == 1
-        assert gather.call_args.args[:2] == ('GEO', {'GSE404'})
-
-        # Re-running on the tagged output finds GSE404 already present
-        assert second['changes'].empty
-        assert geo_path.read_bytes() == tagged
+    @pytest.mark.parametrize('fault', ['uuid', 'duplicate', 'title'])
+    def test_invalid_overlay_cannot_replace_saved_metadata(self, tmp_path, monkeypatch, fault):
+        path = tmp_path / 'iotn_overlay.tsv'
+        monkeypatch.setattr(config, 'IOTN_OVERLAY_PATH', str(path))
+        row = {col: '' for col in iotn.OVERLAY_COLUMNS}
+        row.update(dataset_source_id='GSE1', dataset_source_repo='GEO',
+                   dataset_uuid='00000000-0000-0000-0000-000000000001',
+                   dataset_title='Study', description='Description')
+        previous = pd.DataFrame([row])
+        application.save_overlay(previous)
+        before = path.read_bytes()
+        invalid = previous.copy()
+        if fault == 'uuid':
+            invalid['dataset_uuid'] = 'invalid'
+        elif fault == 'duplicate':
+            invalid = pd.concat([invalid, invalid], ignore_index=True)
+        else:
+            invalid['dataset_title'] = ''
+        with pytest.raises(ValueError):
+            application.save_overlay(invalid)
+        assert path.read_bytes() == before
