@@ -186,8 +186,9 @@ def gather_additional_rows_by_id(ids, fetch_row):
 def gather_additional_dbgap_rows(ids):
     """Gather requested dbGaP studies from an Advanced Search download.
 
-    Filtered input, fetched CSV, and API handoff files are temporary. API
-    error reports are retained in the configured IOTN reports directory.
+    Filtered input, fetched CSV, and API handoff files use a temporary folder
+    in config.IOTN_INTERMED_DIR, removed on completion or error. API error
+    reports are retained in the configured IOTN reports directory.
 
     Args:
         ids (set): Short phs accessions to gather.
@@ -214,7 +215,8 @@ def gather_additional_dbgap_rows(ids):
     reasons = {phs: f"{phs} not in {csv_path}" for phs in ids - found}
     if wanted.empty:
         return pd.DataFrame(), reasons
-    with TemporaryDirectory(prefix='iotn-dbgap-') as work_dir:
+    os.makedirs(config.IOTN_INTERMED_DIR, exist_ok=True)
+    with TemporaryDirectory(prefix='.iotn-dbgap-', dir=config.IOTN_INTERMED_DIR) as work_dir:
         filtered_csv = os.path.join(work_dir, 'dbgap_additional_input.csv')
         fetched_csv = os.path.join(work_dir, 'dbgap_additional_fetched.csv')
         wanted.to_csv(filtered_csv, index=False)

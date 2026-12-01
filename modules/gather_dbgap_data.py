@@ -73,8 +73,10 @@ def get_dbgap_api_data(phs:str, api_type:str):
             Determines which dbGaP API will be called.
 
     Returns:
-        A dictionary containing the entire JSON response from the dbGaP API,
-            or None if the request fails.
+        A dictionary containing the JSON response or an API error record.
+
+    Raises:
+        RuntimeError: If the API returns a non-JSON response.
     """ 
 
     if api_type == 'study_metadata':
@@ -140,7 +142,16 @@ def get_dbgap_api_data(phs:str, api_type:str):
 
     else:
         # Parse the response as JSON
-        record = json.loads(response.text)
+        try:
+            record = json.loads(response.text)
+        except json.JSONDecodeError as error:
+            content_type = response.headers.get('Content-Type', 'not provided')
+            raise RuntimeError(
+                f"dbGaP {api_type} returned non-JSON data for {phs} "
+                f"(HTTP {response.status_code}; Content-Type: {content_type}). "
+                f"URL: {url}. The endpoint may be returning an HTML error or "
+                f"access-challenge page. Retry when the API is available."
+            ) from error
 
         # Check for other unsuccessful responses (status code 200 is success)
         if response.status_code != 200:

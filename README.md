@@ -392,6 +392,7 @@ NOTE: This module is intended to automate the effort to gather a large number of
 2. **Enrich dataset data with dbGaP API resources**
     - Use the [dbGaP Study Metadata API](https://submit.ncbi.nlm.nih.gov/dbgap/api/v1/docs/) to gather additional study metadata for each phs
     - Use the [dbGaP SSTR API](https://www.ncbi.nlm.nih.gov/gap/sstr/swagger/) to gather additional study metadata for each phs
+    - NOTE: An endpoint can return an HTML error or access-challenge page even with HTTP status 200. Gathering stops with the accession, URL, status, and content type rather than treating that response as metadata. Retry when the API is available; this also applies to additional IOTN dbGaP studies.
 
 3. **Enrich dataset data with NCI administrative information**
     - Use a file received from the NCI Office of Data Sharing (ODS) that monitors dbGaP data submissions as input
@@ -546,7 +547,7 @@ Inputs in `data/00_input/iotn/` (versions are set by `IOTN_CATALOG_VERSION` in `
 
 **Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`.** This file stores additional studies in packaged schema, before adding curated tags or fallback diseases. The tags CSV and this file together form the reusable overlay. No normal-source rows or complete source files are copied into it.
 
-The overlay is a release input, not a disposable output. Keep it with the tags file and copy it forward between releases. Existing metadata can be curated in this TSV when necessary, preserving its schema and UUIDs and saving as UTF-8 tab-delimited text; rerun packaging to apply the correction. dbGaP handoffs are temporary; API error reports and backups are retained.
+The overlay is a release input, not a disposable output. Keep it with the tags file and copy it forward between releases. Existing metadata can be curated in this TSV when necessary, preserving its schema and UUIDs and saving as UTF-8 tab-delimited text; rerun packaging to apply the correction. dbGaP handoffs use a temporary `.iotn-dbgap-*` folder under `data/01_intermediate/iotn/{version}/`, removed automatically on completion or error; API error reports and backups are retained.
 
 Deleting packaged TSVs is safe for rebuilding IOTN from normal inputs plus the retained overlay. Deleting the overlay is not: restore it from the release copy. Reinitializing from scratch can change GEO UUIDs. The application will not guess supplemental origins from already-tagged outputs when the overlay is missing.
 
