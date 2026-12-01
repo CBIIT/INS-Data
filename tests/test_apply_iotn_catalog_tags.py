@@ -24,8 +24,6 @@ from modules.preserve_iotn_overlay import (
 from modules.apply_iotn_catalog_tags import plain_value
 
 
-CATALOG_URL = config.IOTN_CATALOG_URL
-
 TAG_COLUMNS = ['dataset_source_repo', 'dataset_source_id', 'related_terms',
                'primary_disease', 'related_diseases', 'assay_method']
 
@@ -106,10 +104,13 @@ class TestReadIotnTags:
 
     def test_missing_required_column_is_rejected(self, tmp_path):
         path = tmp_path / 'tags.csv'
-        pd.DataFrame({'dataset_source_repo': ['GEO'],
-                      'dataset_source_id': ['GSE1']}).to_csv(path, index=False)
+        pd.DataFrame({
+            col: ['GEO' if col == 'dataset_source_repo' else
+                  'GSE1' if col == 'dataset_source_id' else '']
+            for col in TAG_COLUMNS if col != 'assay_method'
+        }).to_csv(path, index=False)
 
-        with pytest.raises(ValueError, match='related_terms'):
+        with pytest.raises(ValueError, match='assay_method'):
             read_iotn_tags(path)
 
 
@@ -175,12 +176,6 @@ class TestAppendDelimited:
     def test_existing_values_are_not_repeated_and_cell_is_untouched(self):
         assert append_delimited('a;IOTN', ['iotn']) == 'a;IOTN'
 
-    def test_urls_match_ignoring_case_and_trailing_slash(self):
-        cell = 'https://www.IOTNmoonshot.org/en/resources/data-sharing-catalog/'
-
-        assert append_delimited(cell, [CATALOG_URL], key=iotn.normalize_url) == cell
-
-
 class TestPlainValue:
 
     def test_biopython_elements_become_plain_text(self):
@@ -217,13 +212,21 @@ class TestApplyTags:
             'primary_disease', 'related_diseases', 'related_terms', 'assay_method'}
         assert {c['iotn_file_row'] for c in changes} == {7}
 
-    def test_existing_primary_disease_is_not_overwritten(self):
-        df = make_output([{'dataset_source_id': 'SRP1', 'primary_disease': 'Leukemias'}])
+    def test_existing_sra_diseases_are_kept_but_program_and_assay_are_applied(self):
+        source_link = 'https://example.org/source'
+        df = make_output([{'dataset_source_id': 'SRP1', 'primary_disease': 'Leukemias',
+                           'related_diseases': 'Existing related disease',
+                           'related_terms': 'Homo sapiens', 'study_links': source_link,
+                           'assay_method': 'Source assay'}])
 
-        apply_tags(df, 'SRA', tag('SRA', 'SRP1', 'IOTN', 'Lung Cancer', 'Breast Cancer'))
+        apply_tags(df, 'SRA', tag('SRA', 'SRP1', 'ARTNet', 'Lung Cancer',
+                                  'Breast Cancer', assay_method='scRNA-Seq'))
 
         assert df.at[0, 'primary_disease'] == 'Leukemias'
-        assert df.at[0, 'related_diseases'] == ''
+        assert df.at[0, 'related_diseases'] == 'Existing related disease'
+        assert df.at[0, 'related_terms'] == 'Homo sapiens;NCI Program Name: ARTNet'
+        assert df.at[0, 'assay_method'] == 'scRNA-Seq'
+        assert df.at[0, 'study_links'] == source_link
 
     def test_dbgap_diseases_are_never_touched_but_assay_is_replaced(self):
         df = make_output([{'dataset_source_id': 'phs000001', 'primary_disease': 'Not Reported',

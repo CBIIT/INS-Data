@@ -1251,6 +1251,8 @@ class TestIotnPackagingWorkflow:
                 'dataset_source_id': sid, 'dataset_uuid': uid,
                 'dataset_source_repo': source, 'dataset_title': 'Study title',
                 'description': 'Study description', 'primary_disease': 'Not Reported',
+                'study_links': f'https://example.org/{sid}',
+                'assay_method': 'Source assay',
                 'sample_count': 5, 'participant_count': 5,
             }
             return {raw: values.get(out, '')
@@ -1272,13 +1274,17 @@ class TestIotnPackagingWorkflow:
              f'CRDC_subset_{ins_config.DBGAP_CSV_VERSION}.csv')
         tags = [
             {'dataset_source_repo': 'GEO', 'dataset_source_id': 'GSE1',
-             'related_terms': 'ARTNet;IOTN', 'primary_disease': 'Lung Cancer', 'related_diseases': ''},
+             'related_terms': 'ARTNet;IOTN', 'primary_disease': 'Lung Cancer',
+             'related_diseases': '', 'assay_method': 'scRNA-Seq'},
             {'dataset_source_repo': 'GEO', 'dataset_source_id': 'GSE2',
-             'related_terms': 'IOTN', 'primary_disease': 'Breast Cancer', 'related_diseases': ''},
+             'related_terms': 'IOTN', 'primary_disease': 'Breast Cancer',
+             'related_diseases': '', 'assay_method': 'RNA-Seq'},
             {'dataset_source_repo': 'dbGaP', 'dataset_source_id': 'phs000001',
-             'related_terms': 'IOTN', 'primary_disease': '', 'related_diseases': ''},
+             'related_terms': 'IOTN', 'primary_disease': '',
+             'related_diseases': '', 'assay_method': 'WES'},
             {'dataset_source_repo': 'SRA', 'dataset_source_id': 'SRP1',
-             'related_terms': 'IOTN', 'primary_disease': '', 'related_diseases': ''},
+             'related_terms': 'IOTN', 'primary_disease': '',
+             'related_diseases': '', 'assay_method': 'RNA-Seq'},
         ]
         save(tags, ins_config.IOTN_TAGS_CSV)
         for path in [ins_config.GEO_OUTPUT_PATH, ins_config.DBGAP_OUTPUT_PATH,
@@ -1298,7 +1304,8 @@ class TestIotnPackagingWorkflow:
             assert ('dbgap_dataset', ins_config.DBGAP_SUBSET_CLONES_OUTPUT_PATH) not in files
             for path in [ins_config.GEO_OUTPUT_PATH, ins_config.DBGAP_OUTPUT_PATH]:
                 frame = pd.read_csv(path, sep='\t', keep_default_na=False)
-                assert frame['study_links'].str.contains(ins_config.IOTN_CATALOG_URL, regex=False).all()
+                assert not frame['study_links'].str.contains(
+                    ins_config.IOTN_CATALOG_URL, regex=False).any()
             return original_qa(files, *args)
 
         def check_hash(directory):
@@ -1319,8 +1326,18 @@ class TestIotnPackagingWorkflow:
         assert 'IOTN dbGaP: 1/1 catalog studies included; additional datasets: 0; field updates: 2.' in output
         geo_path = Path(ins_config.GEO_OUTPUT_PATH)
         geo = pd.read_csv(geo_path, sep='\t', keep_default_na=False).set_index('dataset_source_id')
-        assert geo.at['GSE1', 'related_terms'] == 'ARTNet;IOTN'
+        assert geo.at['GSE1', 'related_terms'] == (
+            'NCI Program Name: ARTNet;NCI Program Name: IOTN')
+        assert geo.at['GSE1', 'assay_method'] == 'scRNA-Seq'
+        assert geo.at['GSE2', 'assay_method'] == 'RNA-Seq'
+        assert geo.at['GSE1', 'study_links'] == 'https://example.org/GSE1'
+        assert geo.at['GSE2', 'study_links'] == 'https://example.org/GSE2'
         assert geo.at['GSE2', 'primary_disease'] == 'Breast Cancer'
+        dbgap = pd.read_csv(
+            ins_config.DBGAP_OUTPUT_PATH, sep='\t', keep_default_na=False
+        ).set_index('dataset_source_id')
+        assert dbgap.at['phs000001', 'assay_method'] == 'WES'
+        assert dbgap.at['phs000001', 'study_links'] == 'https://example.org/phs000001'
         assert Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).read_bytes() == b'existing output'
         assert Path(ins_config.DBGAP_SUBSET_CLONES_OUTPUT_PATH).read_bytes() == b'existing output'
         overlay_before = Path(ins_config.IOTN_OVERLAY_PATH).read_bytes()
@@ -1340,8 +1357,11 @@ class TestIotnPackagingWorkflow:
         package_module.package_output_data()
         updated = pd.read_csv(geo_path, sep='\t', keep_default_na=False)
         assert updated.dataset_source_id.tolist() == ['GSE1']
-        assert updated.iloc[0].related_terms == 'DRSN;IOTN'
+        assert updated.iloc[0].related_terms == (
+            'NCI Program Name: DRSN;NCI Program Name: IOTN')
         assert updated.iloc[0].primary_disease == 'Breast Cancer'
+        assert updated.iloc[0].assay_method == 'scRNA-Seq'
+        assert updated.iloc[0].study_links == 'https://example.org/GSE1'
 
     def test_missing_tags_with_active_overlay_does_not_overwrite_source(self, workspace):
         Path(ins_config.IOTN_TAGS_CSV).unlink()
@@ -1358,6 +1378,23 @@ class TestIotnPackagingWorkflow:
         assert geo.dataset_source_id.tolist() == ['GSE1']
         assert geo.iloc[0].related_terms == ''
         assert 'apply_iotn_catalog_tags after packaging' in capsys.readouterr().out
+
+    def test_legacy_catalog_link_without_overlay_requires_restore(self, workspace):
+        package_module.package_output_data()
+        geo = pd.read_csv(
+            ins_config.GEO_OUTPUT_PATH, sep='\t', dtype=str, keep_default_na=False)
+        geo['related_terms'] = ''
+        geo.loc[geo.dataset_source_id == 'GSE1', 'study_links'] = (
+            'https://www.IOTNmoonshot.org/en/resources/data-sharing-catalog/')
+        geo.to_csv(ins_config.GEO_OUTPUT_PATH, sep='\t', index=False)
+        dbgap = pd.read_csv(
+            ins_config.DBGAP_OUTPUT_PATH, sep='\t', dtype=str, keep_default_na=False)
+        dbgap['related_terms'] = ''
+        dbgap.to_csv(ins_config.DBGAP_OUTPUT_PATH, sep='\t', index=False)
+        Path(ins_config.IOTN_OVERLAY_PATH).unlink()
+
+        with pytest.raises(ValueError, match='IOTN-tagged outputs exist'):
+            application.apply_iotn_catalog_tags()
 
     def test_unrelated_source_run_does_not_require_iotn_inputs(self, workspace):
         Path(ins_config.GEO_INTERMED_PATH).unlink()
@@ -1388,6 +1425,18 @@ class TestIotnPackagingWorkflow:
                           return_value=(pd.DataFrame([extra]), {})) as fetch:
             application.apply_iotn_catalog_tags()
             first = Path(ins_config.GEO_OUTPUT_PATH).read_bytes()
+            geo = pd.read_csv(
+                ins_config.GEO_OUTPUT_PATH, sep='\t', keep_default_na=False
+            ).set_index('dataset_source_id')
+            assert geo.at['GSE1', 'related_terms'] == (
+                'NCI Program Name: ARTNet;NCI Program Name: IOTN')
+            assert geo.at['GSE1', 'assay_method'] == 'scRNA-Seq'
+            assert geo.at['GSE2', 'related_terms'] == 'NCI Program Name: IOTN'
+            assert geo.at['GSE2', 'assay_method'] == 'RNA-Seq'
+            assert geo.at['GSE1', 'study_links'] == 'https://example.org/GSE1'
+            assert geo.at['GSE2', 'study_links'] == 'https://example.org/GSE2'
+            assert not geo['study_links'].str.contains(
+                ins_config.IOTN_CATALOG_URL, regex=False).any()
             application.apply_iotn_catalog_tags()
         assert fetch.call_count == 1
         assert fetch.call_args.args[0] == {'GSE2'}
@@ -1395,7 +1444,6 @@ class TestIotnPackagingWorkflow:
         cached = iotn.load_overlay()
         assert cached.iloc[0].dataset_uuid == extra['dataset_uuid']
         assert cached.iloc[0].primary_disease == 'Not Reported'
-        assert ins_config.IOTN_CATALOG_URL not in cached.iloc[0].study_links
         report = pd.read_csv(ins_config.IOTN_COVERAGE_REPORT).set_index('dataset_source_id')
         assert report.at['GSE1', 'status'] == 'in_ins'
         assert report.at['SRP1', 'status'] == 'not_packaged'
@@ -1443,6 +1491,7 @@ class TestIotnPackagingWorkflow:
         assert geo.iloc[0].dataset_uuid == extra['dataset_uuid']
         assert geo.iloc[0].dataset_title == 'Fresh source title'
         assert geo.iloc[0].primary_disease == 'Pancreatic Cancer'
+        assert geo.iloc[0].assay_method == 'RNA-Seq'
 
 
 # ============================================================
