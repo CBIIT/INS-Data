@@ -418,3 +418,13 @@ def preserve_iotn_overlay(df, source):
     print(f"IOTN {source}: {included}/{len(tags)} catalog studies included; "
           f"additional datasets: {added}; field updates: {len(result['changes'])}.")
     return result['frames'][source]
+
+
+
+if __name__ == "__main__":
+
+    print(f"Running {os.path.basename(__file__)} as standalone module...")
+
+    print(f"NOTICE: Function not run.\nThis is a packaging helper, not an independent gathering step. "
+          f"Use the apply_iotn_catalog_tags module and/or the package_output_data module instead. "
+          f"See readme for more information and IOTN tagging workflow steps.")
