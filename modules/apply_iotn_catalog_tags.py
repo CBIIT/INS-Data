@@ -8,7 +8,7 @@ GEO, and SRA datasets. Studies retain their original source repository.
 The workflow follows these steps:
     1. Load curated tags and the current packaged dataset TSVs
     2. Reuse saved additional metadata and gather any remaining missing studies
-    3. Append network terms, the catalog link, and missing GEO/SRA diseases
+    3. Append labeled program terms, curated assay methods, and missing GEO/SRA diseases
     4. Save untagged additional metadata for reuse during later packaging
     5. Back up changed TSVs, save tagged outputs, and write coverage reports
     6. Regenerate curated dbGaP subset clones and gathered-output checksums
@@ -295,9 +295,12 @@ def apply_iotn_catalog_tags():
 
     overlay = iotn.load_overlay()
     if overlay is None:
-        if any(df['study_links'].map(
-                lambda value: iotn.normalize_url(config.IOTN_CATALOG_URL) in
-                {iotn.normalize_url(link) for link in iotn.split_delimited(value)}).any()
+        # Earlier releases marked tagged rows with the catalog link instead of program labels.
+        catalog_url = iotn.normalize_url(config.IOTN_CATALOG_URL)
+        if any(df['related_terms'].map(iotn.has_program_terms).any()
+               or df['study_links'].map(
+                   lambda value: catalog_url in
+                   {iotn.normalize_url(link) for link in iotn.split_delimited(value)}).any()
                for df in frames.values()):
             raise ValueError("IOTN-tagged outputs exist but the saved overlay is missing. "
                              "Restore it, or run packaging before initializing IOTN again.")

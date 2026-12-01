@@ -813,15 +813,16 @@ SRA_DROPPED_STUDIES_PATH = REPORTS_GATHERED_DIR +"/"+ "sra_dropped_studies.csv"
 # Version (date) of the curated IOTN tags CSV. Must match the input filename suffix
 IOTN_CATALOG_VERSION = "20261124"      # <-- CHANGE VERSION HERE
 
-# Link added to study_links of every tagged dataset
+# IOTN Data Sharing Catalog source. Not added to study_links; used only to recognize
+# outputs tagged by earlier releases when the overlay is missing
 IOTN_CATALOG_URL = "https://www.iotnmoonshot.org/en/resources/data-sharing-catalog"
 
 # IOTN inputs
 IOTN_INPUT_DIR = INPUT_DIR + "iotn/"
 
 # Hand-curated, one row per dbGaP/GEO/SRA study (see README "Apply IOTN Catalog Tags").
-# Columns: dataset_source_repo, dataset_source_id, related_terms, primary_disease, related_diseases
-# plus optional funding_source, dataset_doc, GPA (used only for additionally gathered studies)
+# Columns: dataset_source_repo, dataset_source_id, related_terms, primary_disease,
+# related_diseases, assay_method
 IOTN_TAGS_CSV = IOTN_INPUT_DIR + "INS_IOTNCatalog_tags_" + IOTN_CATALOG_VERSION + ".csv"
 
 # dbGaP Advanced Search CSV download that includes the IOTN dbGaP studies missing from INS.

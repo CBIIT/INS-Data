@@ -10,7 +10,7 @@ For each source, the packaging hook:
     1. Checks for a saved IOTN-only overlay and reads the current curated tags
     2. Appends listed additional studies absent from the fresh source data
     3. Preserves supplemental UUIDs while keeping fresh source metadata
-    4. Applies network terms, the catalog link, and missing GEO/SRA diseases
+    4. Applies program terms, curated assay methods, and missing GEO/SRA diseases
     5. Prints coverage and update counts, then returns the dataframe to save
 
 This is a packaging helper, not an independent gathering step. It makes no
@@ -49,8 +49,9 @@ SOURCES = {
            'example': 'SRP496707', 'datatype': 'sra_dataset'},
 }
 TAGS_REQUIRED_COLS = ['dataset_source_repo', 'dataset_source_id',
-                     'related_terms', 'primary_disease', 'related_diseases']
-TAGS_ADDITIONAL_COLS = ['funding_source', 'dataset_doc', 'GPA']
+                     'related_terms', 'primary_disease', 'related_diseases',
+                     'assay_method']
+PROGRAM_TERM_PREFIX = 'NCI Program Name: '
 DISEASE_FALLBACK_SOURCES = {'GEO', 'SRA'}
 MISSING_DISEASE_VALUES = {'', 'not reported'}
 OVERLAY_COLUMNS = [
@@ -206,8 +207,23 @@ def is_missing_disease(value):
     return str(value).strip().lower() in MISSING_DISEASE_VALUES
 
 
+def program_terms(cell):
+    """Label curated program names, e.g. ARTNet -> NCI Program Name: ARTNet."""
+
+    return [term if term.lower().startswith(PROGRAM_TERM_PREFIX.lower())
+            else PROGRAM_TERM_PREFIX + term for term in split_delimited(cell)]
+
+
+def has_program_terms(cell):
+    return any(term.lower().startswith(PROGRAM_TERM_PREFIX.lower())
+               for term in split_delimited(cell))
+
+
 def apply_tags(df, source, tags):
     """Apply curated tags in place, preserving existing source diseases.
+
+    Curated program names are labeled before appending to related_terms, and
+    a non-blank curated assay_method replaces the source assay_method.
 
     Args:
         df (pd.DataFrame): Source records in packaged schema.
@@ -226,11 +242,10 @@ def apply_tags(df, source, tags):
             continue
         edits = {
             'related_terms': append_delimited(
-                df.at[index, 'related_terms'], split_delimited(row['related_terms'])),
-            'study_links': append_delimited(
-                df.at[index, 'study_links'], [config.IOTN_CATALOG_URL],
-                key=normalize_url),
+                df.at[index, 'related_terms'], program_terms(row['related_terms'])),
         }
+        if row.get('assay_method', '').strip():
+            edits['assay_method'] = row['assay_method'].strip()
         if (source in DISEASE_FALLBACK_SOURCES and row['primary_disease']
                 and is_missing_disease(df.at[index, 'primary_disease'])):
             edits['primary_disease'] = row['primary_disease']
@@ -334,11 +349,6 @@ def compose_frames(frames, tags, supplements):
                                     'iotn_file_row': tags.get((source, sid), {}).get('file_row', '')})
             additional = cached[cached['dataset_source_id'].isin(
                 wanted - normal_ids[source])].reindex(columns=df.columns, fill_value='').copy()
-            for index, row in additional.iterrows():
-                tag = tags[(source, row['dataset_source_id'])]
-                for column in TAGS_ADDITIONAL_COLS:
-                    if tag.get(column) and column in additional.columns:
-                        additional.at[index, column] = tag[column]
             df = pd.concat([df, additional], ignore_index=True)
         if df['dataset_uuid'].duplicated().any():
             raise ValueError(f"Duplicate UUIDs after IOTN enrichment of {source}")

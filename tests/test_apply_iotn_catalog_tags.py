@@ -27,7 +27,7 @@ from modules.apply_iotn_catalog_tags import plain_value
 CATALOG_URL = config.IOTN_CATALOG_URL
 
 TAG_COLUMNS = ['dataset_source_repo', 'dataset_source_id', 'related_terms',
-               'primary_disease', 'related_diseases']
+               'primary_disease', 'related_diseases', 'assay_method']
 
 
 # ============================================================
@@ -45,7 +45,7 @@ def make_tags_csv(path, rows, extra_columns=()):
 def make_output(rows):
     """Build a packaged-output-style DataFrame from dicts (all text)."""
     columns = ['dataset_source_id', 'primary_disease', 'related_diseases',
-               'related_terms', 'study_links', 'funding_source',
+               'related_terms', 'study_links', 'funding_source', 'assay_method',
                'dataset_uuid', 'dataset_source_repo']
     return pd.DataFrame([{c: r.get(c, '') for c in columns} for r in rows])
 
@@ -196,21 +196,25 @@ class TestPlainValue:
 
 class TestApplyTags:
 
-    def test_geo_without_disease_gets_primary_and_related_diseases(self):
+    def test_geo_without_disease_gets_diseases_program_labels_and_assay(self):
+        source_link = 'https://ftp.ncbi.nlm.nih.gov/geo/GSE1/'
         df = make_output([{'dataset_source_id': 'GSE1', 'primary_disease': 'Not Reported',
-                           'related_terms': 'Homo sapiens',
-                           'study_links': 'https://ftp.ncbi.nlm.nih.gov/geo/GSE1/'}])
-        tags = tag('GEO', 'GSE1', 'ARTNet;IOTN', 'Lung Cancer', 'Breast Cancer', file_row=7)
+                           'related_terms': 'Homo sapiens', 'study_links': source_link,
+                           'assay_method': 'Expression profiling by high throughput sequencing'}])
+        tags = tag('GEO', 'GSE1', 'ARTNet;IOTN', 'Lung Cancer', 'Breast Cancer', file_row=7,
+                   assay_method='scRNA-Seq')
 
         changes = apply_tags(df, 'GEO', tags)
 
         row = df.iloc[0]
         assert row['primary_disease'] == 'Lung Cancer'
         assert row['related_diseases'] == 'Breast Cancer'
-        assert row['related_terms'] == 'Homo sapiens;ARTNet;IOTN'
-        assert row['study_links'].endswith(f';{CATALOG_URL}')
+        assert row['related_terms'] == (
+            'Homo sapiens;NCI Program Name: ARTNet;NCI Program Name: IOTN')
+        assert row['assay_method'] == 'scRNA-Seq'
+        assert row['study_links'] == source_link
         assert {c['field'] for c in changes} == {
-            'primary_disease', 'related_diseases', 'related_terms', 'study_links'}
+            'primary_disease', 'related_diseases', 'related_terms', 'assay_method'}
         assert {c['iotn_file_row'] for c in changes} == {7}
 
     def test_existing_primary_disease_is_not_overwritten(self):
@@ -221,23 +225,27 @@ class TestApplyTags:
         assert df.at[0, 'primary_disease'] == 'Leukemias'
         assert df.at[0, 'related_diseases'] == ''
 
-    def test_dbgap_diseases_are_never_touched(self):
-        df = make_output([{'dataset_source_id': 'phs000001', 'primary_disease': 'Not Reported'}])
+    def test_dbgap_diseases_are_never_touched_but_assay_is_replaced(self):
+        df = make_output([{'dataset_source_id': 'phs000001', 'primary_disease': 'Not Reported',
+                           'assay_method': 'SNP Genotypes (Array)'}])
 
-        apply_tags(df, 'dbGaP', tag('dbGaP', 'phs000001', 'DRSN;IOTN', 'Lung Cancer'))
+        apply_tags(df, 'dbGaP', tag('dbGaP', 'phs000001', 'DRSN;IOTN', 'Lung Cancer',
+                                    assay_method='WES; RNA-Seq'))
 
         assert df.at[0, 'primary_disease'] == 'Not Reported'
         assert df.at[0, 'related_diseases'] == ''
-        assert df.at[0, 'related_terms'] == 'DRSN;IOTN'
+        assert df.at[0, 'related_terms'] == 'NCI Program Name: DRSN;NCI Program Name: IOTN'
+        assert df.at[0, 'assay_method'] == 'WES; RNA-Seq'
 
-    def test_blank_terms_still_link_the_catalog_but_add_no_term(self):
+    def test_blank_terms_and_assay_leave_source_values_and_links_alone(self):
         df = make_output([{'dataset_source_id': 'GSE1', 'primary_disease': 'Breast Cancer',
-                           'related_terms': 'Mus musculus'}])
+                           'related_terms': 'Mus musculus', 'assay_method': 'Source assay'}])
 
-        apply_tags(df, 'GEO', tag('GEO', 'GSE1'))
+        assert apply_tags(df, 'GEO', tag('GEO', 'GSE1')) == []
 
         assert df.at[0, 'related_terms'] == 'Mus musculus'
-        assert df.at[0, 'study_links'] == CATALOG_URL
+        assert df.at[0, 'assay_method'] == 'Source assay'
+        assert df.at[0, 'study_links'] == ''
 
     def test_blank_primary_in_file_leaves_missing_disease_alone(self):
         df = make_output([{'dataset_source_id': 'GSE1', 'primary_disease': 'Not Reported'}])
@@ -369,7 +377,7 @@ class TestOfflineComposition:
                              'primary_disease': 'Lung Cancer', 'funding_source': 'Normal funding'}])
         cached = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'published-uuid',
                                'primary_disease': 'Breast Cancer', 'funding_source': 'Old funding'}])
-        tags = tag('GEO', 'GSE1', 'IOTN', 'Breast Cancer', funding_source='Override')
+        tags = tag('GEO', 'GSE1', 'IOTN', 'Breast Cancer')
 
         result = compose_frames({'GEO': base}, tags, {'GEO': cached})
         row = result['frames']['GEO'].iloc[0]
@@ -383,17 +391,19 @@ class TestOfflineComposition:
     def test_fresh_rebuild_retracts_tags_and_additional_records(self):
         base = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'normal-uuid'}])
         cached = make_output([{'dataset_source_id': 'GSE404', 'dataset_uuid': 'supplement-uuid',
-                               'funding_source': 'Source funding'}])
+                               'assay_method': 'Source assay'}])
         tags = {**tag('GEO', 'GSE1', 'ARTNet;IOTN', 'Lung Cancer'),
-                **tag('GEO', 'GSE404', 'IOTN', 'Breast Cancer', funding_source='NCI')}
+                **tag('GEO', 'GSE404', 'IOTN', 'Breast Cancer', assay_method='RNA-Seq')}
         first = compose_frames({'GEO': base}, tags, {'GEO': cached})
-        assert first['frames']['GEO'].iloc[1]['funding_source'] == 'NCI'
+        assert first['frames']['GEO'].iloc[1]['assay_method'] == 'RNA-Seq'
+        assert cached.iloc[0]['assay_method'] == 'Source assay'
 
         revised = compose_frames(
             {'GEO': base}, tag('GEO', 'GSE1', 'DRSN;IOTN', 'Breast Cancer'),
             {'GEO': cached})
         assert revised['frames']['GEO'].dataset_source_id.tolist() == ['GSE1']
-        assert revised['frames']['GEO'].iloc[0]['related_terms'] == 'DRSN;IOTN'
+        assert revised['frames']['GEO'].iloc[0]['related_terms'] == (
+            'NCI Program Name: DRSN;NCI Program Name: IOTN')
         assert revised['frames']['GEO'].iloc[0]['primary_disease'] == 'Breast Cancer'
         removed = compose_frames({'GEO': base}, {}, {'GEO': cached})
         pd.testing.assert_frame_equal(removed['frames']['GEO'], base)

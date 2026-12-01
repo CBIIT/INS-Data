@@ -499,9 +499,9 @@ NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or g
     - Reports failed gathering and stops before replacing TSVs or the saved overlay
 
 3. **Apply curated tags**
-    - Appends `related_terms` and the catalog URL without repeating existing values
+    - Appends curated program names to `related_terms` as `NCI Program Name: {program}` without repeating existing values. No catalog link is added to `study_links`
+    - Replaces `assay_method` with the curated IOTN value when that value is not blank
     - Fills GEO/SRA diseases only when the primary disease is blank or `Not Reported`; leaves dbGaP diseases alone
-    - Applies optional `funding_source`, `dataset_doc`, and `GPA` values only to appended additional rows
     - Reports sibling and disease-vocabulary warnings without making automatic corrections
 
 4. **Save outputs and reports**
@@ -561,10 +561,10 @@ Build `INS_IOTNCatalog_tags_{version}.csv` once per catalog version (save as **C
 |---|---|---|
 | `dataset_source_repo` | Yes | `dbGaP`, `GEO`, or `SRA` |
 | `dataset_source_id` | Yes | One clean, version-less ID per row: `phs001657` (not `phs001657.v2.p1`), `GSE262030`, `SRP496707`. No spaces or multiple IDs |
-| `related_terms` | Yes | Final text to append, `;`-separated, no URLs, with `IOTN` last (e.g. `ARTNet;DRSN;IOTN`). Leave blank when the catalog Network is `Other` or blank. The catalog link is still added |
+| `related_terms` | Yes | Plain NCI program names, `;`-separated, no URLs, with `IOTN` last (e.g. `ARTNet;DRSN;IOTN`). Each is appended as `NCI Program Name: {program}` (e.g. `NCI Program Name: ARTNet`). Leave blank when the catalog Network is `Other` or blank |
 | `primary_disease` | Yes | GEO/SRA only: the INS `primary_disease` term to use when the record has none. Leave blank for dbGaP |
 | `related_diseases` | Yes | GEO/SRA only: any further INS terms, `;`-separated. Applied only together with `primary_disease` |
-| `funding_source`, `dataset_doc`, `GPA` | No | One-time values for additionally gathered studies only. Blank cells change nothing |
+| `assay_method` | Yes | The catalog Data Type (e.g. `WES; RNA-Seq`). Replaces the dbGaP/GEO/SRA `assay_method`. Leave blank to keep the source value |
 | `title`, `notes` | No | For your reference. Ignored by the code |
 
 Rules:
