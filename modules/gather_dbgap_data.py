@@ -76,7 +76,8 @@ def get_dbgap_api_data(phs:str, api_type:str):
         A dictionary containing the JSON response or an API error record.
 
     Raises:
-        RuntimeError: If the API returns a non-JSON response.
+        RuntimeError: If the API returns a non-JSON response, such as a
+            reCAPTCHA browser-verification challenge.
     """ 
 
     if api_type == 'study_metadata':
@@ -146,12 +147,25 @@ def get_dbgap_api_data(phs:str, api_type:str):
             record = json.loads(response.text)
         except json.JSONDecodeError as error:
             content_type = response.headers.get('Content-Type', 'not provided')
+            is_recaptcha = 'recaptcha/challengepage' in response.text.lower()
+            if is_recaptcha:
+                detail = (
+                    "The response contains a reCAPTCHA browser-verification "
+                    "challenge; Python requests cannot execute the browser "
+                    "verification. Please contact NCBI for supported "
+                    "programmatic access."
+                )
+            else:
+                detail = (
+                    "The endpoint may be returning an HTML error or "
+                    "access-challenge page. Retry when the API is available."
+                )
+            # Avoid dumping challenge HTML in pytest's decoder traceback.
             raise RuntimeError(
                 f"dbGaP {api_type} returned non-JSON data for {phs} "
                 f"(HTTP {response.status_code}; Content-Type: {content_type}). "
-                f"URL: {url}. The endpoint may be returning an HTML error or "
-                f"access-challenge page. Retry when the API is available."
-            ) from error
+                f"URL: {url}. {detail}"
+            ) from (None if is_recaptcha else error)
 
         # Check for other unsuccessful responses (status code 200 is success)
         if response.status_code != 200:

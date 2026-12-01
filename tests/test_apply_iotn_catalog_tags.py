@@ -296,7 +296,7 @@ class TestAdditionalDbgapFiles:
             monkeypatch.setattr(config, name, str(path))
         return intermediate, cache_path
 
-    def test_filters_download_and_removes_handoffs_without_editing_overlay(self, workspace):
+    def test_filters_download_and_retains_jsons_without_editing_overlay(self, workspace):
         intermediate, cache_path = workspace
         scratch_paths = []
 
@@ -304,7 +304,9 @@ class TestAdditionalDbgapFiles:
             download = pd.read_csv(input_csv, keep_default_na=False)
             assert download.accession.tolist() == ['phs000002.v1.p1']
             scratch_paths.extend(Path(p) for p in [
-                input_csv, paths['meta_path'], paths['sstr_path'], paths['output_path']])
+                input_csv, paths['output_path']])
+            assert Path(paths['meta_path']) == intermediate / 'dbgap_study_metadata.json'
+            assert Path(paths['sstr_path']) == intermediate / 'dbgap_sstr.json'
             Path(paths['meta_path']).write_text('{}')
             Path(paths['sstr_path']).write_text('{}')
             pd.DataFrame([{'accession': 'phs000002', 'name': 'Additional study',
@@ -322,7 +324,10 @@ class TestAdditionalDbgapFiles:
         assert 'not in' in reasons['phs000003']
         assert fetch.call_count == 1
         assert all(not p.exists() for p in scratch_paths)
-        assert list(intermediate.iterdir()) == [cache_path]
+        assert (intermediate / 'dbgap_study_metadata.json').read_text() == '{}'
+        assert (intermediate / 'dbgap_sstr.json').read_text() == '{}'
+        assert {p.name for p in intermediate.iterdir()} == {
+            'iotn_overlay.tsv', 'dbgap_study_metadata.json', 'dbgap_sstr.json'}
         assert cache_path.read_bytes() == before
 
     def test_failure_cleans_handoffs_without_losing_cache_or_error_report(self, workspace):
@@ -344,7 +349,10 @@ class TestAdditionalDbgapFiles:
 
         assert all(not path.exists() for path in scratch_dirs)
         assert cache_path.read_bytes() == before
-        assert list(intermediate.iterdir()) == [cache_path]
+        assert (intermediate / 'dbgap_study_metadata.json').read_text() == '{}'
+        assert (intermediate / 'dbgap_sstr.json').read_text() == '{}'
+        assert {p.name for p in intermediate.iterdir()} == {
+            'iotn_overlay.tsv', 'dbgap_study_metadata.json', 'dbgap_sstr.json'}
         assert 'phs000002,failed' in Path(config.IOTN_DBGAP_API_ERRORS).read_text()
 
 

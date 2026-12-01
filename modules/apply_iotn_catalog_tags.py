@@ -186,9 +186,10 @@ def gather_additional_rows_by_id(ids, fetch_row):
 def gather_additional_dbgap_rows(ids):
     """Gather requested dbGaP studies from an Advanced Search download.
 
-    Filtered input, fetched CSV, and API handoff files use a temporary folder
-    in config.IOTN_INTERMED_DIR, removed on completion or error. API error
-    reports are retained in the configured IOTN reports directory.
+    Raw API JSONs are retained in config.IOTN_INTERMED_DIR and reused when
+    present. Filtered input and fetched CSV use a temporary folder removed
+    on completion or error. API error reports are retained in the configured
+    IOTN reports directory.
 
     Args:
         ids (set): Short phs accessions to gather.
@@ -222,8 +223,8 @@ def gather_additional_dbgap_rows(ids):
         wanted.to_csv(filtered_csv, index=False)
         gather_dbgap_data(
             filtered_csv,
-            meta_path=os.path.join(work_dir, 'dbgap_study_metadata.json'),
-            sstr_path=os.path.join(work_dir, 'dbgap_sstr.json'),
+            meta_path=os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_study_metadata.json'),
+            sstr_path=os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_sstr.json'),
             output_path=fetched_csv,
             meta_errors_path=config.IOTN_DBGAP_API_ERRORS,
             sstr_errors_path=config.IOTN_DBGAP_SSTR_ERRORS)
