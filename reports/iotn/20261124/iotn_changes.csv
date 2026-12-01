@@ -1,0 +1,161 @@
+source,dataset_source_id,field,old_value,new_value,iotn_file_row
+dbGaP,phs001173,assay_method,Array_SNP,Microarray,3
+dbGaP,phs001534,related_terms,Breast Cancer;Breast Malignant Neoplasm;Breast Malignant Neoplasms;Breast Malignant Tumor;Breast Malignant Tumors;CA - Breast cancer,Breast Cancer;Breast Malignant Neoplasm;Breast Malignant Neoplasms;Breast Malignant Tumor;Breast Malignant Tumors;CA - Breast cancer;NCI Program Name: IOTN,4
+dbGaP,phs001534,assay_method,Imputation_SNP;Array_SNP,Microarray,4
+dbGaP,phs001657,related_terms,AML;AML - Acute Myeloid Leukemia;AML - Acute myeloblastic leukemia;AML - acute myeloid leukaemia;AML adult;ANLL,AML;AML - Acute Myeloid Leukemia;AML - Acute myeloblastic leukemia;AML - acute myeloid leukaemia;AML adult;ANLL;NCI Program Name: ARTNet;NCI Program Name: DRSN,5
+dbGaP,phs001657,assay_method,RNA-Seq,WES; RNA-Seq,5
+dbGaP,phs001825,related_terms,"Prostatic Neoplasms, Castration-Resistant;NGP - New growth of prostate;Neoplasm of Prostate;Neoplasm of the Prostate;Neoplasm, Prostate;Neoplasm, Prostatic","Prostatic Neoplasms, Castration-Resistant;NGP - New growth of prostate;Neoplasm of Prostate;Neoplasm of the Prostate;Neoplasm, Prostate;Neoplasm, Prostatic;NCI Program Name: DRSN",7
+dbGaP,phs001825,assay_method,WXS,WES,7
+dbGaP,phs001853,related_terms,"Esophageal Neoplasms;Bile duct cancer;CC;CCA;Carcinoma, Cholangiocellular;Carcinomas, Cholangiocellular","Esophageal Neoplasms;Bile duct cancer;CC;CCA;Carcinoma, Cholangiocellular;Carcinomas, Cholangiocellular;NCI Program Name: DRSN",8
+dbGaP,phs001853,assay_method,WXS,WES; RNA-Seq,8
+dbGaP,phs001939,related_terms,"Neoplasm Metastasis;Epithelial Carcinoma;Epithelial Neoplasm, Malignant;Epithelial Neoplasms, Malignant;Epithelial Tumor, Malignant;Epithelial Tumors, Malignant","Neoplasm Metastasis;Epithelial Carcinoma;Epithelial Neoplasm, Malignant;Epithelial Neoplasms, Malignant;Epithelial Tumor, Malignant;Epithelial Tumors, Malignant;NCI Program Name: IOTN",9
+dbGaP,phs001939,assay_method,,WES; RNA-Seq,9
+dbGaP,phs001988,related_terms,"NGP - New growth of prostate;Neoplasm of Prostate;Neoplasm of the Prostate;Neoplasm, Prostate;Neoplasm, Prostatic;Neoplasms, Prostate","NGP - New growth of prostate;Neoplasm of Prostate;Neoplasm of the Prostate;Neoplasm, Prostate;Neoplasm, Prostatic;Neoplasms, Prostate;NCI Program Name: IOTN",10
+dbGaP,phs001988,assay_method,WXS;RNA-Seq;WGS,WES; RNA-Seq,10
+dbGaP,phs002065,related_terms,Bladder Neoplasms;Kidney Neoplasms;Bladder Cancer;Bladder Cancers;Cancer of Bladder;Cancer of the Bladder,Bladder Neoplasms;Kidney Neoplasms;Bladder Cancer;Bladder Cancers;Cancer of Bladder;Cancer of the Bladder;NCI Program Name: IOTN,11
+dbGaP,phs002065,assay_method,RNA-Seq;WXS,scRNA-Seq; RNA-Seq; WES,11
+dbGaP,phs002683,related_terms,"Cancer of skin pigment cells;MM - malignant melanoma;Malignant Melanoma;Malignant Melanomas;Melanoma, Malignant;Melanomas","Cancer of skin pigment cells;MM - malignant melanoma;Malignant Melanoma;Malignant Melanomas;Melanoma, Malignant;Melanomas;NCI Program Name: DRSN",12
+dbGaP,phs002683,assay_method,RNA-Seq;WXS,WES; RNA-Seq,12
+dbGaP,phs002818,related_terms,"ADENOCARCINOMA OF LUNG;Adenocarcinoma of lung, somatic;Adenocarcinoma of the Lung;Adenocarcinoma, Lung;Adenocarcinomas, Lung;Lung Adenocarcinoma","ADENOCARCINOMA OF LUNG;Adenocarcinoma of lung, somatic;Adenocarcinoma of the Lung;Adenocarcinoma, Lung;Adenocarcinomas, Lung;Lung Adenocarcinoma;NCI Program Name: IOTN",13
+dbGaP,phs002818,assay_method,WXS,WES,13
+dbGaP,phs000452,related_terms,"Cancer of skin pigment cells;MM - malignant melanoma;Malignant Melanoma;Malignant Melanomas;Melanoma, Malignant;Melanomas","Cancer of skin pigment cells;MM - malignant melanoma;Malignant Melanoma;Malignant Melanomas;Melanoma, Malignant;Melanomas;NCI Program Name: IOTN",2
+dbGaP,phs000452,assay_method,WXS;Array_SNP;WGS;Seq_DNA_SNP_MAF_Sum;RNA-Seq,Microarray; WES; WGS; RNA-Seq,2
+dbGaP,phs001807,related_terms,"Fatty Liver, Alcoholic;Liver Cirrhosis, Alcoholic;Liver Diseases, Alcoholic;Alcoholic Fatty Liver;Alcoholic fatty liver disease;alcoholic Steatohepatitis","Fatty Liver, Alcoholic;Liver Cirrhosis, Alcoholic;Liver Diseases, Alcoholic;Alcoholic Fatty Liver;Alcoholic fatty liver disease;alcoholic Steatohepatitis;NCI Program Name: IOTN",6
+dbGaP,phs001807,assay_method,Array_DNA_Methylation;RNA-Seq,RNA-Seq,6
+GEO,GSE97975,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,37
+GEO,GSE97975,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,37
+GEO,GSE97975,primary_disease,Not Reported,Brain Cancer,37
+GEO,GSE97975,related_diseases,,Lung Cancer,37
+GEO,GSE128476,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,14
+GEO,GSE128476,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,14
+GEO,GSE128476,primary_disease,Not Reported,Skin Carcinoma,14
+GEO,GSE147067,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,15
+GEO,GSE147067,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,15
+GEO,GSE147067,primary_disease,Not Reported,Breast Cancer,15
+GEO,GSE147106,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,16
+GEO,GSE147106,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,16
+GEO,GSE147106,primary_disease,Not Reported,Breast Cancer,16
+GEO,GSE147626,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,17
+GEO,GSE147626,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,17
+GEO,GSE147626,primary_disease,Not Reported,Multiple Cancer Types,17
+GEO,GSE156117,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,18
+GEO,GSE156117,assay_method,Genome binding/occupancy profiling by high throughput sequencing,ChIP-Seq,18
+GEO,GSE156117,primary_disease,Not Reported,Breast Cancer,18
+GEO,GSE175744,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,20
+GEO,GSE175744,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,20
+GEO,GSE175744,primary_disease,Not Reported,Gastrointestinal Cancer,20
+GEO,GSE193725,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,21
+GEO,GSE193725,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,21
+GEO,GSE193725,primary_disease,Not Reported,Lung Cancer,21
+GEO,GSE193725,related_diseases,,Bone Sarcoma;Bile Duct Carcinoma,21
+GEO,GSE199240,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: ARTNet,22
+GEO,GSE199240,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,22
+GEO,GSE199240,primary_disease,Not Reported,Lung Cancer,22
+GEO,GSE210704,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,23
+GEO,GSE210704,assay_method,Expression profiling by high throughput sequencing,scRNA-Seq,23
+GEO,GSE210704,primary_disease,Not Reported,Colorectal Cancer,23
+GEO,GSE212179,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,24
+GEO,GSE212179,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,24
+GEO,GSE212179,primary_disease,Not Reported,Lymphomas,24
+GEO,GSE214000,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,25
+GEO,GSE214000,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,25
+GEO,GSE214000,primary_disease,Not Reported,Breast Cancer,25
+GEO,GSE220667,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,26
+GEO,GSE220667,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,26
+GEO,GSE220667,primary_disease,Not Reported,Breast Cancer,26
+GEO,GSE224707,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,27
+GEO,GSE224707,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,27
+GEO,GSE224707,primary_disease,Not Reported,Colorectal Cancer,27
+GEO,GSE237536,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,28
+GEO,GSE237536,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,28
+GEO,GSE238156,related_terms,Mus musculus,Mus musculus;NCI Program Name: ARTNet,29
+GEO,GSE238156,assay_method,Expression profiling by high throughput sequencing,scRNA-Seq,29
+GEO,GSE238156,primary_disease,Not Reported,Leukemias,29
+GEO,GSE248378,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,30
+GEO,GSE248378,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,30
+GEO,GSE248378,primary_disease,Not Reported,Lung Cancer,30
+GEO,GSE253564,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,31
+GEO,GSE253564,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,31
+GEO,GSE253564,primary_disease,Not Reported,Lung Cancer,31
+GEO,GSE262030,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,32
+GEO,GSE262030,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,32
+GEO,GSE262030,primary_disease,Not Reported,Brain Cancer,32
+GEO,GSE306088,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,34
+GEO,GSE306088,primary_disease,Not Reported,Gastrointestinal Cancer,34
+GEO,GSE306088,related_diseases,,Lymphomas,34
+GEO,GSE310041,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,35
+GEO,GSE310041,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,35
+GEO,GSE310041,primary_disease,Not Reported,Head and Neck Cancer,35
+GEO,GSE311602,assay_method,Expression profiling by high throughput sequencing; Other,Other,36
+GEO,GSE311602,primary_disease,Not Reported,Lymphomas,36
+GEO,GSE173353,related_terms,Mus musculus,Mus musculus;NCI Program Name: DRSN,19
+GEO,GSE173353,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,19
+GEO,GSE173353,primary_disease,Not Reported,Lymphomas,19
+GEO,GSE301392,assay_method,Expression profiling by high throughput sequencing,Other,33
+SRA,SRP104270,related_terms,,NCI Program Name: IOTN,38
+SRA,SRP104270,assay_method,Transcriptome Analysis,RNA-Seq,38
+SRA,SRP104270,primary_disease,Not Reported,Brain Cancer,38
+SRA,SRP104270,related_diseases,,Lung Cancer,38
+SRA,SRP188729,related_terms,,NCI Program Name: IOTN,39
+SRA,SRP188729,assay_method,Transcriptome Analysis,RNA-Seq,39
+SRA,SRP188729,primary_disease,Not Reported,Skin Carcinoma,39
+SRA,SRP252995,related_terms,,NCI Program Name: IOTN,40
+SRA,SRP252995,assay_method,Transcriptome Analysis,RNA-Seq,40
+SRA,SRP252995,primary_disease,Not Reported,Breast Cancer,40
+SRA,SRP253079,related_terms,,NCI Program Name: IOTN,41
+SRA,SRP253079,assay_method,Transcriptome Analysis,RNA-Seq,41
+SRA,SRP253079,primary_disease,Not Reported,Breast Cancer,41
+SRA,SRP254303,related_terms,,NCI Program Name: IOTN,42
+SRA,SRP254303,assay_method,Transcriptome Analysis,RNA-Seq,42
+SRA,SRP254303,primary_disease,Not Reported,Multiple Cancer Types,42
+SRA,SRP277218,related_terms,,NCI Program Name: IOTN,43
+SRA,SRP277218,assay_method,Other,ChIP-Seq,43
+SRA,SRP277218,primary_disease,Not Reported,Breast Cancer,43
+SRA,SRP321772,related_terms,,NCI Program Name: IOTN,44
+SRA,SRP321772,assay_method,Transcriptome Analysis,RNA-Seq,44
+SRA,SRP321772,primary_disease,Not Reported,Gastrointestinal Cancer,44
+SRA,SRP355108,related_terms,,NCI Program Name: IOTN,45
+SRA,SRP355108,assay_method,Transcriptome Analysis,RNA-Seq,45
+SRA,SRP355108,primary_disease,Not Reported,Lung Cancer,45
+SRA,SRP355108,related_diseases,,Bone Sarcoma;Bile Duct Carcinoma,45
+SRA,SRP365464,related_terms,,NCI Program Name: ARTNet,47
+SRA,SRP365464,assay_method,Transcriptome Analysis,RNA-Seq,47
+SRA,SRP365464,primary_disease,Not Reported,Lung Cancer,47
+SRA,SRP390411,related_terms,,NCI Program Name: IOTN,48
+SRA,SRP390411,assay_method,Transcriptome Analysis,scRNA-Seq,48
+SRA,SRP390411,primary_disease,Not Reported,Colorectal Cancer,48
+SRA,SRP394464,related_terms,,NCI Program Name: IOTN,49
+SRA,SRP394464,assay_method,Transcriptome Analysis,RNA-Seq,49
+SRA,SRP394464,primary_disease,Not Reported,Lymphomas,49
+SRA,SRP399192,related_terms,,NCI Program Name: IOTN,50
+SRA,SRP399192,assay_method,Transcriptome Analysis,RNA-Seq,50
+SRA,SRP399192,primary_disease,Not Reported,Breast Cancer,50
+SRA,SRP412399,related_terms,,NCI Program Name: IOTN,51
+SRA,SRP412399,assay_method,Transcriptome Analysis,RNA-Seq,51
+SRA,SRP412399,primary_disease,Not Reported,Breast Cancer,51
+SRA,SRP421319,related_terms,,NCI Program Name: IOTN,52
+SRA,SRP421319,assay_method,Transcriptome Analysis,RNA-Seq,52
+SRA,SRP421319,primary_disease,Not Reported,Colorectal Cancer,52
+SRA,SRP432146,related_terms,,NCI Program Name: IOTN,53
+SRA,SRP432146,assay_method,Other,WES,53
+SRA,SRP432146,primary_disease,Not Reported,Soft Tissue Tumors and Sarcomas,53
+SRA,SRP449872,related_terms,,NCI Program Name: IOTN,54
+SRA,SRP449872,assay_method,Transcriptome Analysis,RNA-Seq,54
+SRA,SRP451189,related_terms,,NCI Program Name: ARTNet,55
+SRA,SRP451189,assay_method,Transcriptome Analysis,scRNA-Seq,55
+SRA,SRP451189,primary_disease,Not Reported,Leukemias,55
+SRA,SRP473276,related_terms,,NCI Program Name: IOTN,56
+SRA,SRP473276,assay_method,Transcriptome Analysis,RNA-Seq,56
+SRA,SRP473276,primary_disease,Not Reported,Lung Cancer,56
+SRA,SRP484548,related_terms,,NCI Program Name: IOTN,57
+SRA,SRP484548,assay_method,Transcriptome Analysis,RNA-Seq,57
+SRA,SRP484548,primary_disease,Not Reported,Lung Cancer,57
+SRA,SRP496707,related_terms,,NCI Program Name: IOTN,58
+SRA,SRP496707,assay_method,Transcriptome Analysis,RNA-Seq,58
+SRA,SRP496707,primary_disease,Not Reported,Brain Cancer,58
+SRA,SRP610542,assay_method,Transcriptome Analysis,RNA-Seq,59
+SRA,SRP610542,primary_disease,Not Reported,Gastrointestinal Cancer,59
+SRA,SRP610542,related_diseases,,Lymphomas,59
+SRA,SRP358319,related_terms,,NCI Program Name: ARTNet,46
+SRA,SRP358319,assay_method,Other,scRNA-Seq; CRISPR,46
+SRA,SRP358319,primary_disease,Not Reported,Lung Cancer,46
