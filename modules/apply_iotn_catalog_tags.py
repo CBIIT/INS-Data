@@ -11,7 +11,7 @@ The workflow follows these steps:
     3. Append labeled program terms, curated assay methods, and missing GEO/SRA diseases
     4. Save untagged additional metadata for reuse during later packaging
     5. Back up changed TSVs and atomically replace them with tagged outputs
-    6. Regenerate clones and checksums, scan final TSVs, then publish reports
+    6. Regenerate clones and checksums, then publish coverage and field-change reports
 
 Run this module AFTER package_output_data.py to initialize IOTN or gather
 newly missing studies. Run packaging first when revising or removing tags;
@@ -51,7 +51,6 @@ from modules.gather_geo_data import (
 from modules.gather_sra_data import fetch_sra_metadata_for_srp, get_composite_uuid5
 from modules.package_output_data import (
     read_csv_with_encoding_fallback, standardize_data, generate_md5_hash_file,
-    run_output_character_qa,
 )
 
 
@@ -377,22 +376,13 @@ def apply_iotn_catalog_tags():
             print(f"Saved {source} datasets to {paths[source]} (backup: {backup_path})")
         else:
             print(f"No changes for {source}. Packaged TSV left unchanged.")
-    qa_files = [(iotn.SOURCES[source]['datatype'], path) for source, path in paths.items()]
     if paths.get('dbGaP') == config.DBGAP_OUTPUT_CURATED_CLEANED:
         clone_path = config.DBGAP_SUBSET_CLONES_OUTPUT_PATH
         with iotn.staged_outputs([clone_path]) as staged:
             gather_dbgap_subset_clones(output_path=staged[clone_path])
-        qa_files.append(('dbgap_dataset', clone_path))
     if {'GEO', 'SRA'} & set(paths):
         generate_md5_hash_file(config.OUTPUT_GATHERED_DIR)
-    summary, details = run_output_character_qa(qa_files, config.COLUMN_CONFIGS,
-                                               config.IOTN_QA_SUMMARY, config.IOTN_QA_DETAILS,
-                                               save_reports=False)
-    reports = [config.IOTN_COVERAGE_REPORT, config.IOTN_CHANGES_REPORT,
-               config.IOTN_QA_SUMMARY, config.IOTN_QA_DETAILS]
-    with iotn.staged_outputs(reports) as staged:
-        summary.to_csv(staged[config.IOTN_QA_SUMMARY], index=False, encoding='utf-8-sig')
-        details.to_csv(staged[config.IOTN_QA_DETAILS], index=False, encoding='utf-8-sig')
+    with iotn.staged_outputs([config.IOTN_COVERAGE_REPORT, config.IOTN_CHANGES_REPORT]) as staged:
         coverage.to_csv(staged[config.IOTN_COVERAGE_REPORT], index=False)
         result['changes'].to_csv(staged[config.IOTN_CHANGES_REPORT], index=False)
     print(f"\n{'='*60}\n  IOTN Catalog Tags Summary\n{'='*60}")

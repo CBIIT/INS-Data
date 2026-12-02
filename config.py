@@ -839,8 +839,6 @@ IOTN_BACKUP_DIR = IOTN_INTERMED_DIR + "backup/"
 IOTN_REPORTS_DIR = "reports/iotn/" + IOTN_CATALOG_VERSION + "/"
 IOTN_COVERAGE_REPORT = IOTN_REPORTS_DIR + "iotn_coverage.csv"
 IOTN_CHANGES_REPORT = IOTN_REPORTS_DIR + "iotn_changes.csv"
-IOTN_QA_SUMMARY = IOTN_REPORTS_DIR + "output_character_qa_summary.csv"
-IOTN_QA_DETAILS = IOTN_REPORTS_DIR + "output_character_qa_details.csv"
 IOTN_DBGAP_API_ERRORS = IOTN_REPORTS_DIR + "api_errors_study_metadata.csv"
 IOTN_DBGAP_SSTR_ERRORS = IOTN_REPORTS_DIR + "api_errors_sstr.csv"
 

@@ -1392,11 +1392,10 @@ def scan_output_tsv(filepath, datatype, column_configs):
 
 
 def run_output_character_qa(output_files, column_configs, summary_path,
-                            details_path, *, save_reports=True):
+                            details_path):
     """Scan all packaged TSVs, save a per-file/per-check summary CSV and a
     detail CSV with every finding, and print an overall PASS/FAIL result.
-    By default reports are written only when there are findings. Pass
-    save_reports=False to publish the returned frames with other release reports.
+    Reports are only written when there is at least one finding.
 
     Args:
         output_files (list): (datatype, filepath) tuples of packaged TSVs.
@@ -1430,7 +1429,7 @@ def run_output_character_qa(output_files, column_configs, summary_path,
         'file', 'datatype', 'record_id', 'check', 'severity', 'excel_row',
         'column', 'detail', 'snippet'])
 
-    if save_reports and findings:
+    if findings:
         for path, df in [(summary_path, summary_df),
                          (details_path, details_df)]:
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1448,8 +1447,6 @@ def run_output_character_qa(output_files, column_configs, summary_path,
 
     failed = (summary_df['status'] == 'FAIL').any()
     print(f"Overall: {'FAIL - review ' + details_path if failed else 'PASS'}")
-    if not save_reports:
-        return summary_df, details_df
     if findings:
         print(f"Summary saved to {summary_path}")
         print(f"Details saved to {details_path}")

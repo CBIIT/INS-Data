@@ -1471,18 +1471,27 @@ class TestIotnPackagingWorkflow:
         diagnostic, = (Path(ins_config.IOTN_REPORTS_DIR) / 'failed_attempts').glob('*.csv')
         assert pd.read_csv(diagnostic)['note'].tolist() == ['API unavailable']
 
-    def test_final_qa_and_late_error_preserve_last_successful_reports(self, workspace):
+    def test_only_packaging_scans_enriched_datasets_for_character_issues(self, workspace):
         tags, _ = workspace
         Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
         package_module.package_output_data()
         tags[0]['assay_method'] = 'Lost \ufffd text'
         pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
-        application.apply_iotn_catalog_tags()
-        details = pd.read_csv(ins_config.IOTN_QA_DETAILS)
+        with patch.object(package_module, 'scan_output_tsv', side_effect=AssertionError('QA during tagging')):
+            application.apply_iotn_catalog_tags()
+        assert set(Path(ins_config.IOTN_REPORTS_DIR).glob('*.csv')) == {
+            Path(ins_config.IOTN_COVERAGE_REPORT), Path(ins_config.IOTN_CHANGES_REPORT)}
+        package_module.package_output_data()
+        details = pd.read_csv(ins_config.SPECIAL_CHARACTER_OUTPUT_DETAILS_PATH)
         assert ((details.file == ins_config.GEO_OUTPUT_PATH) & (details.column == 'assay_method')
                 & (details.check == 'replacement_char')).any()
-        paths = [ins_config.IOTN_COVERAGE_REPORT, ins_config.IOTN_CHANGES_REPORT,
-                 ins_config.IOTN_QA_SUMMARY, ins_config.IOTN_QA_DETAILS]
+
+    def test_late_error_preserves_last_successful_reports(self, workspace):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        application.apply_iotn_catalog_tags()
+        paths = [ins_config.IOTN_COVERAGE_REPORT, ins_config.IOTN_CHANGES_REPORT]
         before = [Path(p).read_bytes() for p in paths]
         tags[0]['assay_method'] = 'RNA-Seq'
         pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
@@ -1490,9 +1499,6 @@ class TestIotnPackagingWorkflow:
             with pytest.raises(OSError, match='disk full'):
                 application.apply_iotn_catalog_tags()
         assert [Path(p).read_bytes() for p in paths] == before
-        application.apply_iotn_catalog_tags()
-        assert pd.read_csv(ins_config.IOTN_QA_DETAILS).empty
-        assert set(pd.read_csv(ins_config.IOTN_QA_SUMMARY).status) == {'PASS'}
 
     def test_standalone_entrypoint_prints_banner_and_no_change_summary(self, workspace, capsys):
         Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()

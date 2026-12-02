@@ -508,7 +508,7 @@ NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or g
     - Saves untagged additional metadata and stable UUIDs for reuse during later packaging
     - Backs up changed source TSVs, stages each replacement beside its destination, and swaps it into place only after serialization succeeds; leaves unchanged source TSVs alone
     - Regenerates curated dbGaP subset clones and updates gathered-output checksums
-    - Runs character QA on the final source TSVs and any regenerated dbGaP subset clones, then publishes coverage, field changes, and final QA together. QA findings are for release review, as in normal packaging
+    - Publishes coverage and field changes together. Character QA runs during packaging, not during standalone IOTN tagging
 
 ### Preserve IOTN During Packaging
 
@@ -554,7 +554,7 @@ Deleting packaged TSVs is safe for rebuilding IOTN from normal inputs plus the r
 
 Each packaged TSV has a small `.iotn/{packaged_filename_stem}_added.csv` in its output directory recording the accessions actually appended to that file. A header alone means none were appended. Keep it with that release; it is not an INS loader TSV. Packaging refreshes it from fresh source data. A standalone rerun uses it so an additional study stays `added` until a normal source supplies it. If this provenance is missing for already-published supplemental rows (including an older release), repackage the affected source from its normal inputs rather than guessing from the overlay or UUID.
 
-The standalone application publishes `iotn_coverage.csv` (`in_ins`, `added`, or `not_packaged`), `iotn_changes.csv`, and `output_character_qa_{summary,details}.csv` under `reports/iotn/{version}/` only after the output updates, checksum/clone steps, and QA scan finish. These describe the latest successful application, not every packaging run. The QA summary includes clean files; a clean scan has a header-only details file. An unresolved gathering attempt writes its `unresolved` rows and reasons under `failed_attempts/` instead of replacing the release reports. Sibling and disease-vocabulary checks are warnings, not automatic corrections.
+The standalone application publishes `iotn_coverage.csv` (`in_ins`, `added`, or `not_packaged`) and `iotn_changes.csv` under `reports/iotn/{version}/` only after the output updates and applicable checksum and clone steps finish. These describe the latest successful application, not every packaging run. An unresolved gathering attempt writes its `unresolved` rows and reasons under `failed_attempts/` instead of replacing the release reports. Sibling and disease-vocabulary checks are warnings, not automatic corrections.
 
 ### Curating the IOTN Tags File
 
@@ -960,15 +960,16 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
 12. **Apply IOTN after initial packaging or when studies are missing**
     - Curate the IOTN tags file as `data/00_input/iotn/INS_IOTNCatalog_tags_{version}.csv` (see [Curating the IOTN Tags File](#curating-the-iotn-tags-file)) and update `IOTN_CATALOG_VERSION` in `config.py`
     - If the tags file lists dbGaP studies that INS does not have, download an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV that includes them as `data/00_input/iotn/dbgap_additional_studies_{version}.csv`
-    - Package first, then apply IOTN. Both commands work without arguments:
+    - Package first, apply IOTN, then package again so normal character QA checks the enriched dbGaP, GEO, and SRA outputs:
 
     ```bash
     python -m modules.package_output_data
     python -m modules.apply_iotn_catalog_tags
+    python -m modules.package_output_data
     ```
 
     - Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`. Subsequent packaging preserves IOTN offline. Run the application again if packaging warns about newly missing IOTN metadata, or after a dbGaP refresh to regenerate clones.
-    - Review coverage, field changes, and `output_character_qa_summary.csv` / `output_character_qa_details.csv` in `reports/iotn/{version}/` for the final enriched TSVs. Keep using the normal packaging QA reports for the other outputs. The optional `build_validation_file.py` workbook covers programs, projects, grants, and publications, not dataset coverage.
+    - Review coverage and field changes in `reports/iotn/{version}/`. For character findings, use the normal packaging reports in `reports/special_characters/`. The optional `build_validation_file.py` workbook covers programs, projects, grants, and publications, not dataset coverage.
 
 ## Testing
 
