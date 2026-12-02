@@ -18,7 +18,7 @@ import pandas as pd
 import re
 
 import config
-from modules.preserve_iotn_overlay import preserve_iotn_overlay
+from modules.preserve_iotn_overlay import preserve_iotn_overlay, write_dataset
 
 
 # Dataset-like datatypes, all mapped to the general 'dataset' node type
@@ -856,15 +856,13 @@ def package_dbgap_datasets(df_dbgap_datasets, column_configs, dbgap_curated=Fals
     # Standardize and validate data
     df_dbgap_datasets_output = standardize_data(df_dbgap_datasets, column_configs, 
                                         datatype='dbgap_dataset')
-    df_dbgap_datasets_output = preserve_iotn_overlay(df_dbgap_datasets_output, 'dbGaP')
+    df_dbgap_datasets_output, added = preserve_iotn_overlay(df_dbgap_datasets_output, 'dbGaP')
 
     # Export as TSV
     output_filepath = config.DBGAP_OUTPUT_PATH
     if dbgap_curated: 
         output_filepath = config.DBGAP_OUTPUT_CURATED_CLEANED
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_dbgap_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
+    write_dataset(df_dbgap_datasets_output, output_filepath, added)
 
     print(f"Done! Final dbGaP Datasets data saved as {output_filepath}.")
 
@@ -913,13 +911,11 @@ def package_geo_datasets(df_geo_datasets, column_configs):
     # Standardize and validate data
     df_geo_datasets_output = standardize_data(df_geo_datasets, column_configs, 
                                         datatype='geo_dataset')
-    df_geo_datasets_output = preserve_iotn_overlay(df_geo_datasets_output, 'GEO')
+    df_geo_datasets_output, added = preserve_iotn_overlay(df_geo_datasets_output, 'GEO')
 
     # Export as TSV
     output_filepath = config.GEO_OUTPUT_PATH
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_geo_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
+    write_dataset(df_geo_datasets_output, output_filepath, added)
 
     print(f"Done! Final GEO Datasets data saved as {output_filepath}.")
 
@@ -934,15 +930,13 @@ def package_sra_datasets(df_sra_datasets, column_configs, sra_curated=False):
     # Standardize and validate data
     df_sra_datasets_output = standardize_data(df_sra_datasets, column_configs, 
                                         datatype='sra_dataset')
-    df_sra_datasets_output = preserve_iotn_overlay(df_sra_datasets_output, 'SRA')
+    df_sra_datasets_output, added = preserve_iotn_overlay(df_sra_datasets_output, 'SRA')
 
     # Export as TSV
     output_filepath = config.SRA_OUTPUT_PATH
     if sra_curated: 
         output_filepath = config.SRA_OUTPUT_CURATED_CLEANED
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_sra_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
+    write_dataset(df_sra_datasets_output, output_filepath, added)
 
     print(f"Done! Final SRA Datasets data saved as {output_filepath}.")
 
@@ -1398,10 +1392,11 @@ def scan_output_tsv(filepath, datatype, column_configs):
 
 
 def run_output_character_qa(output_files, column_configs, summary_path,
-                            details_path):
+                            details_path, *, save_reports=True):
     """Scan all packaged TSVs, save a per-file/per-check summary CSV and a
     detail CSV with every finding, and print an overall PASS/FAIL result.
-    Reports are only written when there is at least one finding.
+    By default reports are written only when there are findings. Pass
+    save_reports=False to publish the returned frames with other release reports.
 
     Args:
         output_files (list): (datatype, filepath) tuples of packaged TSVs.
@@ -1435,7 +1430,7 @@ def run_output_character_qa(output_files, column_configs, summary_path,
         'file', 'datatype', 'record_id', 'check', 'severity', 'excel_row',
         'column', 'detail', 'snippet'])
 
-    if findings:
+    if save_reports and findings:
         for path, df in [(summary_path, summary_df),
                          (details_path, details_df)]:
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1453,6 +1448,8 @@ def run_output_character_qa(output_files, column_configs, summary_path,
 
     failed = (summary_df['status'] == 'FAIL').any()
     print(f"Overall: {'FAIL - review ' + details_path if failed else 'PASS'}")
+    if not save_reports:
+        return summary_df, details_df
     if findings:
         print(f"Summary saved to {summary_path}")
         print(f"Details saved to {details_path}")

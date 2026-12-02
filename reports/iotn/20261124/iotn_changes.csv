@@ -79,7 +79,7 @@ GEO,GSE253564,assay_method,Expression profiling by high throughput sequencing,RN
 GEO,GSE253564,primary_disease,Not Reported,Lung Cancer,31
 GEO,GSE262030,related_terms,Homo sapiens,Homo sapiens;NCI Program Name: IOTN,32
 GEO,GSE262030,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,32
-GEO,GSE262030,primary_disease,Not Reported,Brain Cancer,32
+GEO,GSE262030,primary_disease,Not Reported,Nerve Sheath Tumors,32
 GEO,GSE306088,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,34
 GEO,GSE306088,primary_disease,Not Reported,Gastrointestinal Cancer,34
 GEO,GSE306088,related_diseases,,Lymphomas,34
@@ -152,7 +152,7 @@ SRA,SRP484548,assay_method,Transcriptome Analysis,RNA-Seq,57
 SRA,SRP484548,primary_disease,Not Reported,Lung Cancer,57
 SRA,SRP496707,related_terms,,NCI Program Name: IOTN,58
 SRA,SRP496707,assay_method,Transcriptome Analysis,RNA-Seq,58
-SRA,SRP496707,primary_disease,Not Reported,Brain Cancer,58
+SRA,SRP496707,primary_disease,Not Reported,Nerve Sheath Tumors,58
 SRA,SRP610542,assay_method,Transcriptome Analysis,RNA-Seq,59
 SRA,SRP610542,primary_disease,Not Reported,Gastrointestinal Cancer,59
 SRA,SRP610542,related_diseases,,Lymphomas,59

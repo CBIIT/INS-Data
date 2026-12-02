@@ -31,7 +31,10 @@ Output:
 
 import os
 import re
+import shutil
 import uuid
+from contextlib import ExitStack, contextmanager
+from tempfile import TemporaryDirectory
 
 import pandas as pd
 
@@ -158,10 +161,16 @@ def validate_overlay(cached):
     if missing:
         raise ValueError(f"IOTN metadata {path} is missing: {', '.join(sorted(missing))}")
     cached = cached.fillna('').astype(str).copy()
-    for index, row in cached.iterrows():
-        source = row['dataset_source_repo']
+    for source in cached['dataset_source_repo'].unique():
         if source not in SOURCES:
             raise ValueError(f"Invalid source repository {source!r} in {path}")
+        schema = config.COLUMN_CONFIGS[SOURCES[source]['datatype']]['keep_and_rename']
+        missing = set(schema.values()) - set(cached.columns)
+        if missing:
+            raise ValueError(f"IOTN {source} metadata {path} is missing packaged columns: "
+                             + ', '.join(sorted(missing)))
+    for index, row in cached.iterrows():
+        source = row['dataset_source_repo']
         source_id = normalize_id(source, row['dataset_source_id'])
         cached.at[index, 'dataset_source_id'] = source_id
         if not SOURCES[source]['pattern'].fullmatch(source_id):
@@ -295,7 +304,7 @@ def find_unknown_diseases(tags, frames):
     return sorted(term for term in used if term.lower() not in known)
 
 
-def compose_frames(frames, tags, supplements):
+def compose_frames(frames, tags, supplements, published_additions=None):
     """Apply the IOTN-only overlay without reading or writing source files.
 
     Frames and supplements must already use the packaged schema. Cached UUIDs
@@ -306,6 +315,8 @@ def compose_frames(frames, tags, supplements):
         frames (dict): Source repository names mapped to source dataframes.
         tags (dict): Curated rows keyed by (source, normalized accession).
         supplements (dict): Source repository names mapped to additional metadata.
+        published_additions (dict): Previously appended IDs in already-published
+            frames. Omit for fresh source frames, including a real source takeover.
 
     Returns:
         dict: Enriched frames, coverage and field-change dataframes, warnings,
@@ -315,6 +326,7 @@ def compose_frames(frames, tags, supplements):
 
     result = {}
     normal_ids = {}
+    available_ids = {}
     errors = []
     changes = []
     unknown = find_unknown_diseases(tags, frames)
@@ -322,7 +334,8 @@ def compose_frames(frames, tags, supplements):
         df = original.astype(object).where(original.notna(), '').astype(str).copy()
         source_ids = df['dataset_source_id'].map(
             lambda value: normalize_id(source, value))
-        normal_ids[source] = set(source_ids)
+        present = set(source_ids)
+        normal_ids[source] = present - (published_additions or {}).get(source, set())
         wanted = {sid for src, sid in tags if src == source}
         cached = supplements.get(source, pd.DataFrame()).copy()
         if not cached.empty:
@@ -330,7 +343,8 @@ def compose_frames(frames, tags, supplements):
             cached['dataset_source_id'] = cached['dataset_source_id'].map(
                 lambda value: normalize_id(source, value))
         cached_ids = set(cached.get('dataset_source_id', []))
-        absent = wanted - normal_ids[source] - cached_ids
+        available_ids[source] = present | cached_ids
+        absent = wanted - present - cached_ids
         errors.extend(f"{source} {sid}" for sid in sorted(absent))
         involved = wanted | cached_ids
         if source_ids[source_ids.isin(involved)].duplicated().any():
@@ -348,18 +362,26 @@ def compose_frames(frames, tags, supplements):
                                     'new_value': new_uuid,
                                     'iotn_file_row': tags.get((source, sid), {}).get('file_row', '')})
             additional = cached[cached['dataset_source_id'].isin(
-                wanted - normal_ids[source])].reindex(columns=df.columns, fill_value='').copy()
+                wanted - present)].reindex(columns=df.columns, fill_value='').copy()
             df = pd.concat([df, additional], ignore_index=True)
         if df['dataset_uuid'].duplicated().any():
             raise ValueError(f"Duplicate UUIDs after IOTN enrichment of {source}")
         changes.extend(apply_tags(df, source, tags))
+        final_ids = df['dataset_source_id'].map(lambda value: normalize_id(source, value))
+        for field in ('type', 'dataset_source_url'):
+            affected = final_ids.isin(involved)
+            if field in df:
+                affected &= df[field].str.strip().eq('')
+            if affected.any():
+                raise ValueError(f"Missing {field} for IOTN {source}: "
+                                 + ', '.join(final_ids[affected]))
         result[source] = df
 
     coverage = []
     for (source, sid), row in tags.items():
         status = ('not_packaged' if source not in frames else
                   'in_ins' if sid in normal_ids[source] else
-                  'added' if sid in set(result[source]['dataset_source_id']) else 'unresolved')
+                  'added' if sid in available_ids[source] else 'unresolved')
         coverage.append({
             'iotn_file_row': row['file_row'], 'source': source,
             'dataset_source_id': sid, 'title': row.get('title', ''),
@@ -380,12 +402,61 @@ def compose_frames(frames, tags, supplements):
     }
 
 
-def save_report(df, path):
-    """Save an IOTN report CSV, creating its directory when needed."""
+@contextmanager
+def staged_outputs(paths):
+    """Serialize beside each destination; restore earlier swaps if a later swap fails."""
+    with ExitStack() as stack:
+        staged = {}
+        for path in paths:
+            parent = os.path.dirname(path)
+            os.makedirs(parent, exist_ok=True)
+            work = stack.enter_context(TemporaryDirectory(prefix='.iotn-', dir=parent))
+            staged[path] = os.path.join(work, os.path.basename(path))
+        yield staged
+        previous = {}
+        if len(staged) > 1:
+            for path, temp in staged.items():
+                if os.path.exists(path):
+                    backup = temp + '.previous'
+                    shutil.copy2(path, backup)
+                    previous[path] = backup
+        installed = []
+        try:
+            for path, temp in staged.items():
+                os.replace(temp, path)
+                installed.append(path)
+        except OSError:
+            for path in reversed(installed):
+                if path in previous:
+                    os.replace(previous[path], path)
+                else:
+                    os.remove(path)
+            raise
 
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    df.to_csv(path, index=False)
-    print(f"Saved IOTN report to {path}.")
+
+def additions_path(path):
+    name = os.path.splitext(os.path.basename(path))[0]
+    return os.path.join(os.path.dirname(path), '.iotn', name + '_added.csv')
+
+
+def read_published_additions(path):
+    state = additions_path(path)
+    if not os.path.exists(state):
+        return None
+    return set(pd.read_csv(state, usecols=['dataset_source_id'], dtype=str,
+                           keep_default_na=False)['dataset_source_id'])
+
+
+def write_dataset(frame, path, added, *, changed=True):
+    """Publish a TSV and its supplemental IDs without changing the loader schema."""
+    state = additions_path(path)
+    write_state = added is not None and read_published_additions(path) != added
+    paths = ([path] if changed else []) + ([state] if write_state else [])
+    with staged_outputs(paths) as staged:
+        if changed:
+            frame.to_csv(staged[path], sep='\t', index=False, encoding='utf-8')
+        if write_state:
+            pd.DataFrame({'dataset_source_id': sorted(added)}).to_csv(staged[state], index=False)
 
 
 def preserve_iotn_overlay(df, source):
@@ -396,8 +467,8 @@ def preserve_iotn_overlay(df, source):
         source (str): Source repository name: dbGaP, GEO, or SRA.
 
     Returns:
-        pd.DataFrame: Enriched source records, or the original dataframe when
-            the overlay has not been initialized.
+        tuple: Source records and the set of appended accessions, or None
+            for the set when the overlay has not been initialized.
     """
 
     print(f"---\nChecking IOTN catalog tags for {source} datasets...")
@@ -405,7 +476,7 @@ def preserve_iotn_overlay(df, source):
     if overlay is None:
         print(f"NOTE: No saved IOTN overlay for {source}. "
               "Run python -m modules.apply_iotn_catalog_tags after packaging to initialize it.")
-        return df
+        return df, None
     tags = {key: row for key, row in read_iotn_tags().items() if key[0] == source}
     supplemental = overlay[overlay['dataset_source_repo'] == source]
     result = compose_frames({source: df}, tags, {source: supplemental})
@@ -417,7 +488,8 @@ def preserve_iotn_overlay(df, source):
     included = counts.get('in_ins', 0) + added
     print(f"IOTN {source}: {included}/{len(tags)} catalog studies included; "
           f"additional datasets: {added}; field updates: {len(result['changes'])}.")
-    return result['frames'][source]
+    coverage = result['coverage']
+    return result['frames'][source], set(coverage.loc[coverage.status == 'added', 'dataset_source_id'])
 
 
 

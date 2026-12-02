@@ -171,7 +171,7 @@ def build_subset_clones(dbgap_df: pd.DataFrame) -> pd.DataFrame:
     return clones_df
 
 
-def gather_dbgap_subset_clones():
+def gather_dbgap_subset_clones(output_path=None):
     """Main function: read curated clean dbGaP TSV, clone tagged rows
     per subset repository, and export as a single TSV.
 
@@ -179,7 +179,7 @@ def gather_dbgap_subset_clones():
         config.DBGAP_OUTPUT_CURATED_CLEANED
 
     Writes:
-        config.DBGAP_SUBSET_CLONES_OUTPUT_PATH
+        output_path, defaulting to config.DBGAP_SUBSET_CLONES_OUTPUT_PATH
     """
 
     print(f"\n---\nDATASETS - dbGaP Subset Clones:\n"
@@ -220,7 +220,8 @@ def gather_dbgap_subset_clones():
     print(f"{'='*60}")
 
     # Export
-    output_path = config.DBGAP_SUBSET_CLONES_OUTPUT_PATH
+    if output_path is None:
+        output_path = config.DBGAP_SUBSET_CLONES_OUTPUT_PATH
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     clones_df.to_csv(output_path, sep='\t', index=False, encoding='utf-8')
 

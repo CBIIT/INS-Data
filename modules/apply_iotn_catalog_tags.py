@@ -10,8 +10,8 @@ The workflow follows these steps:
     2. Reuse saved additional metadata and gather any remaining missing studies
     3. Append labeled program terms, curated assay methods, and missing GEO/SRA diseases
     4. Save untagged additional metadata for reuse during later packaging
-    5. Back up changed TSVs, save tagged outputs, and write coverage reports
-    6. Regenerate curated dbGaP subset clones and gathered-output checksums
+    5. Back up changed TSVs and atomically replace them with tagged outputs
+    6. Regenerate clones and checksums, scan final TSVs, then publish reports
 
 Run this module AFTER package_output_data.py to initialize IOTN or gather
 newly missing studies. Run packaging first when revising or removing tags;
@@ -51,6 +51,7 @@ from modules.gather_geo_data import (
 from modules.gather_sra_data import fetch_sra_metadata_for_srp, get_composite_uuid5
 from modules.package_output_data import (
     read_csv_with_encoding_fallback, standardize_data, generate_md5_hash_file,
+    run_output_character_qa,
 )
 
 
@@ -250,12 +251,8 @@ def save_overlay(overlay):
     """Validate and atomically save untagged additional metadata for reuse."""
 
     overlay = iotn.validate_overlay(overlay)
-    directory = os.path.dirname(config.IOTN_OVERLAY_PATH)
-    os.makedirs(directory, exist_ok=True)
-    with TemporaryDirectory(prefix='.iotn-', dir=directory) as work_dir:
-        staged = os.path.join(work_dir, 'overlay.tsv')
-        overlay.to_csv(staged, sep='\t', index=False, encoding='utf-8')
-        os.replace(staged, config.IOTN_OVERLAY_PATH)
+    with iotn.staged_outputs([config.IOTN_OVERLAY_PATH]) as staged:
+        overlay.to_csv(staged[config.IOTN_OVERLAY_PATH], sep='\t', index=False, encoding='utf-8')
     print(f"Saved {len(overlay)} additional datasets to {config.IOTN_OVERLAY_PATH}.")
 
 
@@ -294,6 +291,7 @@ def apply_iotn_catalog_tags():
             print(f"WARNING: No packaged {source} TSV found. This source will not be tagged.")
 
     overlay = iotn.load_overlay()
+    published_additions = {}
     if overlay is None:
         # Earlier releases marked tagged rows with the catalog link instead of program labels.
         catalog_url = iotn.normalize_url(config.IOTN_CATALOG_URL)
@@ -314,6 +312,12 @@ def apply_iotn_catalog_tags():
     for source, frame in frames.items():
         present = {iotn.normalize_id(source, sid) for sid in frame['dataset_source_id']}
         saved = set(overlay.loc[overlay['dataset_source_repo'] == source, 'dataset_source_id'])
+        if saved & present:
+            added = iotn.read_published_additions(paths[source])
+            if added is None:
+                raise ValueError(f"Missing IOTN provenance {iotn.additions_path(paths[source])}. "
+                                 f"Repackage {source} from source inputs before standalone tagging.")
+            published_additions[source] = added
         missing = {sid for repo, sid in tags if repo == source} - present - saved
         if not missing:
             print(f"No additional {source} studies need gathering.")
@@ -336,37 +340,61 @@ def apply_iotn_catalog_tags():
 
     print("---\nApplying IOTN catalog tags...")
     supplements = {source: overlay[overlay['dataset_source_repo'] == source] for source in frames}
-    result = iotn.compose_frames(frames, tags, supplements)
+    result = iotn.compose_frames(frames, tags, supplements, published_additions)
     coverage = result['coverage']
     for index, row in coverage[coverage['status'] == 'unresolved'].iterrows():
         coverage.at[index, 'note'] = reasons.get(
             (row['source'], row['dataset_source_id']), 'Metadata could not be gathered')
-    iotn.save_report(coverage, config.IOTN_COVERAGE_REPORT)
-    iotn.save_report(result['changes'], config.IOTN_CHANGES_REPORT)
+    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     if result['missing']:
-        raise RuntimeError("IOTN application incomplete; outputs and saved overlay unchanged:\n"
-                           + coverage[coverage['status'] == 'unresolved'].to_string(index=False))
+        diagnostic = os.path.join(config.IOTN_REPORTS_DIR, 'failed_attempts', stamp + '.csv')
+        unresolved = coverage[coverage['status'] == 'unresolved']
+        with iotn.staged_outputs([diagnostic]) as staged:
+            unresolved.to_csv(staged[diagnostic], index=False)
+        raise RuntimeError(f"IOTN application incomplete; outputs and saved overlay unchanged. "
+                           f"See {diagnostic}:\n" + unresolved.to_string(index=False))
     for listed, missing in result['sibling_warnings']:
         print(f"WARNING: IOTN lists {listed} but not its sibling {missing}.")
     if result['unknown_diseases']:
         print("NOTE: IOTN disease terms not used as primary diseases in the packaged inputs: "
               + ', '.join(result['unknown_diseases']))
     save_overlay(overlay)
-    stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     for source, frame in result['frames'].items():
-        if frame.equals(frames[source]):
+        changed = not frame.equals(frames[source])
+        added = set(coverage.loc[(coverage.source == source) & (coverage.status == 'added'),
+                                 'dataset_source_id'])
+        # Standalone is additive: an unlisted supplement can still be in this TSV.
+        if source in published_additions:
+            added.update(published_additions[source] & {
+                iotn.normalize_id(source, sid) for sid in frames[source]['dataset_source_id']})
+        if changed:
+            os.makedirs(config.IOTN_BACKUP_DIR, exist_ok=True)
+            backup_path = os.path.join(
+                config.IOTN_BACKUP_DIR, f'{stamp}_{os.path.basename(paths[source])}')
+            shutil.copy2(paths[source], backup_path)
+        iotn.write_dataset(frame, paths[source], added, changed=changed)
+        if changed:
+            print(f"Saved {source} datasets to {paths[source]} (backup: {backup_path})")
+        else:
             print(f"No changes for {source}. Packaged TSV left unchanged.")
-            continue
-        os.makedirs(config.IOTN_BACKUP_DIR, exist_ok=True)
-        backup_path = os.path.join(
-            config.IOTN_BACKUP_DIR, f'{stamp}_{os.path.basename(paths[source])}')
-        shutil.copy2(paths[source], backup_path)
-        frame.to_csv(paths[source], sep='\t', index=False, encoding='utf-8')
-        print(f"Saved {source} datasets to {paths[source]} (backup: {backup_path})")
+    qa_files = [(iotn.SOURCES[source]['datatype'], path) for source, path in paths.items()]
     if paths.get('dbGaP') == config.DBGAP_OUTPUT_CURATED_CLEANED:
-        gather_dbgap_subset_clones()
+        clone_path = config.DBGAP_SUBSET_CLONES_OUTPUT_PATH
+        with iotn.staged_outputs([clone_path]) as staged:
+            gather_dbgap_subset_clones(output_path=staged[clone_path])
+        qa_files.append(('dbgap_dataset', clone_path))
     if {'GEO', 'SRA'} & set(paths):
         generate_md5_hash_file(config.OUTPUT_GATHERED_DIR)
+    summary, details = run_output_character_qa(qa_files, config.COLUMN_CONFIGS,
+                                               config.IOTN_QA_SUMMARY, config.IOTN_QA_DETAILS,
+                                               save_reports=False)
+    reports = [config.IOTN_COVERAGE_REPORT, config.IOTN_CHANGES_REPORT,
+               config.IOTN_QA_SUMMARY, config.IOTN_QA_DETAILS]
+    with iotn.staged_outputs(reports) as staged:
+        summary.to_csv(staged[config.IOTN_QA_SUMMARY], index=False, encoding='utf-8-sig')
+        details.to_csv(staged[config.IOTN_QA_DETAILS], index=False, encoding='utf-8-sig')
+        coverage.to_csv(staged[config.IOTN_COVERAGE_REPORT], index=False)
+        result['changes'].to_csv(staged[config.IOTN_CHANGES_REPORT], index=False)
     print(f"\n{'='*60}\n  IOTN Catalog Tags Summary\n{'='*60}")
     for source, frame in result['frames'].items():
         changes = result['changes'][result['changes']['source'] == source]

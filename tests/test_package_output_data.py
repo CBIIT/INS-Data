@@ -1252,6 +1252,7 @@ class TestIotnPackagingWorkflow:
                 'dataset_source_repo': source, 'dataset_title': 'Study title',
                 'description': 'Study description', 'primary_disease': 'Not Reported',
                 'study_links': f'https://example.org/{sid}',
+                'dataset_source_url': f'https://example.org/source/{sid}',
                 'assay_method': 'Source assay',
                 'sample_count': 5, 'participant_count': 5,
             }
@@ -1446,23 +1447,52 @@ class TestIotnPackagingWorkflow:
         assert cached.iloc[0].primary_disease == 'Not Reported'
         report = pd.read_csv(ins_config.IOTN_COVERAGE_REPORT).set_index('dataset_source_id')
         assert report.at['GSE1', 'status'] == 'in_ins'
+        assert report.at['GSE2', 'status'] == 'added'
         assert report.at['SRP1', 'status'] == 'not_packaged'
 
     def test_new_missing_study_warns_then_failed_application_preserves_saved_files(self, workspace, capsys):
         tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        application.apply_iotn_catalog_tags()
         tags.append(dict(tags[0], dataset_source_id='GSE3'))
         pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
-        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
         package_module.package_output_data()
         assert 'GEO GSE3' in capsys.readouterr().out
         paths = [ins_config.GEO_OUTPUT_PATH, ins_config.DBGAP_OUTPUT_PATH,
-                 ins_config.IOTN_OVERLAY_PATH]
+                 ins_config.IOTN_OVERLAY_PATH, ins_config.IOTN_COVERAGE_REPORT,
+                 ins_config.IOTN_CHANGES_REPORT]
         before = {path: Path(path).read_bytes() for path in paths}
         with patch.object(application, 'gather_additional_rows_by_id',
                           return_value=(pd.DataFrame(), {'GSE3': 'API unavailable'})):
             with pytest.raises(RuntimeError, match='API unavailable'):
                 application.apply_iotn_catalog_tags()
         assert {path: Path(path).read_bytes() for path in paths} == before
+        diagnostic, = (Path(ins_config.IOTN_REPORTS_DIR) / 'failed_attempts').glob('*.csv')
+        assert pd.read_csv(diagnostic)['note'].tolist() == ['API unavailable']
+
+    def test_final_qa_and_late_error_preserve_last_successful_reports(self, workspace):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        tags[0]['assay_method'] = 'Lost \ufffd text'
+        pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
+        application.apply_iotn_catalog_tags()
+        details = pd.read_csv(ins_config.IOTN_QA_DETAILS)
+        assert ((details.file == ins_config.GEO_OUTPUT_PATH) & (details.column == 'assay_method')
+                & (details.check == 'replacement_char')).any()
+        paths = [ins_config.IOTN_COVERAGE_REPORT, ins_config.IOTN_CHANGES_REPORT,
+                 ins_config.IOTN_QA_SUMMARY, ins_config.IOTN_QA_DETAILS]
+        before = [Path(p).read_bytes() for p in paths]
+        tags[0]['assay_method'] = 'RNA-Seq'
+        pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
+        with patch.object(application, 'generate_md5_hash_file', side_effect=OSError('disk full')):
+            with pytest.raises(OSError, match='disk full'):
+                application.apply_iotn_catalog_tags()
+        assert [Path(p).read_bytes() for p in paths] == before
+        application.apply_iotn_catalog_tags()
+        assert pd.read_csv(ins_config.IOTN_QA_DETAILS).empty
+        assert set(pd.read_csv(ins_config.IOTN_QA_SUMMARY).status) == {'PASS'}
 
     def test_standalone_entrypoint_prints_banner_and_no_change_summary(self, workspace, capsys):
         Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
@@ -1480,6 +1510,11 @@ class TestIotnPackagingWorkflow:
 
     def test_source_takeover_uses_fresh_metadata_but_retains_additional_uuid(self, workspace):
         tags, extra = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        for _ in range(2):
+            package_module.package_output_data()
+            coverage = application.apply_iotn_catalog_tags()['coverage'].set_index('dataset_source_id')
+            assert coverage.at['GSE2', 'status'] == 'added'
         fresh = dict(extra, dataset_uuid='00000000-0000-0000-0000-000000000099',
                      dataset_title='Fresh source title', primary_disease='Pancreatic Cancer')
         pd.DataFrame([fresh]).to_csv(ins_config.GEO_INTERMED_PATH, index=False)
@@ -1492,6 +1527,8 @@ class TestIotnPackagingWorkflow:
         assert geo.iloc[0].dataset_title == 'Fresh source title'
         assert geo.iloc[0].primary_disease == 'Pancreatic Cancer'
         assert geo.iloc[0].assay_method == 'RNA-Seq'
+        coverage = application.apply_iotn_catalog_tags()['coverage'].set_index('dataset_source_id')
+        assert coverage.at['GSE2', 'status'] == 'in_ins'
 
 
 # ============================================================

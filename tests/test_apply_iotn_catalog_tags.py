@@ -44,8 +44,9 @@ def make_output(rows):
     """Build a packaged-output-style DataFrame from dicts (all text)."""
     columns = ['dataset_source_id', 'primary_disease', 'related_diseases',
                'related_terms', 'study_links', 'funding_source', 'assay_method',
-               'dataset_uuid', 'dataset_source_repo']
-    return pd.DataFrame([{c: r.get(c, '') for c in columns} for r in rows])
+               'dataset_uuid', 'dataset_source_repo', 'type', 'dataset_source_url']
+    defaults = {'type': 'dataset', 'dataset_source_url': 'https://example.org/study'}
+    return pd.DataFrame([{c: r.get(c, defaults.get(c, '')) for c in columns} for r in rows])
 
 
 def read_iotn_tags(path):
@@ -377,9 +378,11 @@ class TestOfflineComposition:
 
     def test_normal_metadata_wins_but_supplemental_identity_survives_takeover(self):
         base = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'normal-uuid',
-                             'primary_disease': 'Lung Cancer', 'funding_source': 'Normal funding'}])
+                             'primary_disease': 'Lung Cancer', 'funding_source': 'Normal funding',
+                             'assay_method': 'Normal assay'}])
         cached = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'published-uuid',
-                               'primary_disease': 'Breast Cancer', 'funding_source': 'Old funding'}])
+                               'primary_disease': 'Breast Cancer', 'funding_source': 'Old funding',
+                               'type': '', 'dataset_source_url': ''}])
         tags = tag('GEO', 'GSE1', 'IOTN', 'Breast Cancer')
 
         result = compose_frames({'GEO': base}, tags, {'GEO': cached})
@@ -388,6 +391,9 @@ class TestOfflineComposition:
         assert row['dataset_uuid'] == 'published-uuid'
         assert row['primary_disease'] == 'Lung Cancer'
         assert row['funding_source'] == 'Normal funding'
+        assert row['type'] == 'dataset'
+        assert row['dataset_source_url'] == 'https://example.org/study'
+        assert row['assay_method'] == 'Normal assay'
         assert result['coverage'].iloc[0]['status'] == 'in_ins'
         assert base.iloc[0]['dataset_uuid'] == 'normal-uuid'
 
@@ -424,11 +430,11 @@ class TestOfflineComposition:
 
 class TestOverlayStorage:
 
-    @pytest.mark.parametrize('fault', ['uuid', 'duplicate', 'title'])
+    @pytest.mark.parametrize('fault', ['uuid', 'duplicate', 'title', 'assay_method'])
     def test_invalid_overlay_cannot_replace_saved_metadata(self, tmp_path, monkeypatch, fault):
         path = tmp_path / 'iotn_overlay.tsv'
         monkeypatch.setattr(config, 'IOTN_OVERLAY_PATH', str(path))
-        row = {col: '' for col in iotn.OVERLAY_COLUMNS}
+        row = {col: '' for col in config.COLUMN_CONFIGS['geo_dataset']['keep_and_rename'].values()}
         row.update(dataset_source_id='GSE1', dataset_source_repo='GEO',
                    dataset_uuid='00000000-0000-0000-0000-000000000001',
                    dataset_title='Study', description='Description')
@@ -440,8 +446,53 @@ class TestOverlayStorage:
             invalid['dataset_uuid'] = 'invalid'
         elif fault == 'duplicate':
             invalid = pd.concat([invalid, invalid], ignore_index=True)
+        elif fault == 'assay_method':
+            invalid = invalid.drop(columns='assay_method')
         else:
             invalid['dataset_title'] = ''
         with pytest.raises(ValueError):
             application.save_overlay(invalid)
         assert path.read_bytes() == before
+
+    @pytest.mark.parametrize('field', ['type', 'dataset_source_url'])
+    @pytest.mark.parametrize('appended', [True, False])
+    def test_requires_nonblank_final_fields_only_for_involved_rows(self, field, appended):
+        source = make_output([{'dataset_source_id': 'GSE1', 'dataset_uuid': 'one', field: ''}])
+        invalid = make_output([{'dataset_source_id': 'GSE2', 'dataset_uuid': 'two', field: '  '}])
+        tags = tag('GEO', 'GSE2')
+        with pytest.raises(ValueError, match=rf'{field}.*GEO.*GSE2'):
+            compose_frames({'GEO': source if appended else pd.concat([source, invalid], ignore_index=True)},
+                           tags, {'GEO': invalid} if appended else {})
+        assert compose_frames({'GEO': source}, {}, {})['missing'] == []
+
+    def test_interrupted_serialization_does_not_replace_live_tsv(self, tmp_path, monkeypatch):
+        live = tmp_path / 'geo.tsv'
+        live.write_bytes(b'previous complete TSV')
+
+        def partial_write(frame, path, **kwargs):
+            Path(path).write_bytes(b'partial')
+            raise OSError('disk full')
+
+        monkeypatch.setattr(pd.DataFrame, 'to_csv', partial_write)
+        with pytest.raises(OSError, match='disk full'):
+            iotn.write_dataset(pd.DataFrame(), str(live), None)
+        assert live.read_bytes() == b'previous complete TSV'
+        assert list(tmp_path.iterdir()) == [live]
+
+    def test_locked_second_report_restores_first_report(self, tmp_path, monkeypatch):
+        first, second = [tmp_path / name for name in ('coverage.csv', 'changes.csv')]
+        for path in [first, second]:
+            path.write_bytes(b'last successful run')
+        replace = iotn.os.replace
+
+        def lock_second(src, dest):
+            if dest == second:
+                raise PermissionError('report locked')
+            replace(src, dest)
+
+        monkeypatch.setattr(iotn.os, 'replace', lock_second)
+        with pytest.raises(PermissionError, match='locked'):
+            with iotn.staged_outputs([first, second]) as staged:
+                for path in staged.values():
+                    Path(path).write_bytes(b'new run')
+        assert first.read_bytes() == second.read_bytes() == b'last successful run'

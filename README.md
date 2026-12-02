@@ -506,9 +506,9 @@ NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or g
 
 4. **Save outputs and reports**
     - Saves untagged additional metadata and stable UUIDs for reuse during later packaging
-    - Backs up changed TSVs before rewriting them; leaves unchanged TSVs alone
+    - Backs up changed source TSVs, stages each replacement beside its destination, and swaps it into place only after serialization succeeds; leaves unchanged source TSVs alone
     - Regenerates curated dbGaP subset clones and updates gathered-output checksums
-    - Writes coverage and field-change reports and prints a per-source summary
+    - Runs character QA on the final source TSVs and any regenerated dbGaP subset clones, then publishes coverage, field changes, and final QA together. QA findings are for release review, as in normal packaging
 
 ### Preserve IOTN During Packaging
 
@@ -523,6 +523,7 @@ The `preserve_iotn_overlay.py` helper runs at each dbGaP/GEO/SRA writer, after n
 1. **Keep fresh source metadata**
     - Matches by repository plus accession and appends saved studies only when still listed in the tags CSV and absent from the fresh source
     - Retains supplemental UUIDs on normal-source takeover without replacing fresh titles, diseases, or other metadata
+    - Requires the configured packaged columns for each source represented in a nonempty overlay. Every published IOTN-involved row must have a nonblank `type` and `dataset_source_url`. A blank curated assay leaves the source assay unchanged
 
 2. **Reapply current tags**
     - Rebuilds enrichment from the tags CSV rather than copying old merged output columns
@@ -551,7 +552,9 @@ The overlay is a release input, not a disposable output. Keep it with the tags f
 
 Deleting packaged TSVs is safe for rebuilding IOTN from normal inputs plus the retained overlay. Deleting the overlay is not: restore it from the release copy. Reinitializing from scratch can change GEO UUIDs. The application will not guess supplemental origins from already-tagged outputs when the overlay is missing.
 
-The standalone application writes `iotn_coverage.csv` (`in_ins`, `added`, `not_packaged`, or `unresolved`) and `iotn_changes.csv` under `reports/iotn/{version}/`. These describe the latest application, not every packaging run. Sibling and disease-vocabulary checks are warnings, not automatic corrections.
+Each packaged TSV has a small `.iotn/{packaged_filename_stem}_added.csv` in its output directory recording the accessions actually appended to that file. A header alone means none were appended. Keep it with that release; it is not an INS loader TSV. Packaging refreshes it from fresh source data. A standalone rerun uses it so an additional study stays `added` until a normal source supplies it. If this provenance is missing for already-published supplemental rows (including an older release), repackage the affected source from its normal inputs rather than guessing from the overlay or UUID.
+
+The standalone application publishes `iotn_coverage.csv` (`in_ins`, `added`, or `not_packaged`), `iotn_changes.csv`, and `output_character_qa_{summary,details}.csv` under `reports/iotn/{version}/` only after the output updates, checksum/clone steps, and QA scan finish. These describe the latest successful application, not every packaging run. The QA summary includes clean files; a clean scan has a header-only details file. An unresolved gathering attempt writes its `unresolved` rows and reasons under `failed_attempts/` instead of replacing the release reports. Sibling and disease-vocabulary checks are warnings, not automatic corrections.
 
 ### Curating the IOTN Tags File
 
@@ -965,7 +968,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     ```
 
     - Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`. Subsequent packaging preserves IOTN offline. Run the application again if packaging warns about newly missing IOTN metadata, or after a dbGaP refresh to regenerate clones.
-    - Review `reports/iotn/{version}/` and the output character QA reports. The optional `build_validation_file.py` workbook covers programs, projects, grants, and publications, not dataset coverage; use the IOTN reports for that.
+    - Review coverage, field changes, and `output_character_qa_summary.csv` / `output_character_qa_details.csv` in `reports/iotn/{version}/` for the final enriched TSVs. Keep using the normal packaging QA reports for the other outputs. The optional `build_validation_file.py` workbook covers programs, projects, grants, and publications, not dataset coverage.
 
 ## Testing
 
