@@ -19,9 +19,9 @@ dbGaP,phs002683,assay_method,RNA-Seq;WXS,WES; RNA-Seq,12
 dbGaP,phs002818,related_terms,"ADENOCARCINOMA OF LUNG;Adenocarcinoma of lung, somatic;Adenocarcinoma of the Lung;Adenocarcinoma, Lung;Adenocarcinomas, Lung;Lung Adenocarcinoma","ADENOCARCINOMA OF LUNG;Adenocarcinoma of lung, somatic;Adenocarcinoma of the Lung;Adenocarcinoma, Lung;Adenocarcinomas, Lung;Lung Adenocarcinoma;NCI Program Name: IOTN",13
 dbGaP,phs002818,assay_method,WXS,WES,13
 dbGaP,phs000452,related_terms,"Cancer of skin pigment cells;MM - malignant melanoma;Malignant Melanoma;Malignant Melanomas;Melanoma, Malignant;Melanomas","Cancer of skin pigment cells;MM - malignant melanoma;Malignant Melanoma;Malignant Melanomas;Melanoma, Malignant;Melanomas;NCI Program Name: IOTN",2
-dbGaP,phs000452,assay_method,WXS;Array_SNP;WGS;Seq_DNA_SNP_MAF_Sum;RNA-Seq,Microarray; WES; WGS; RNA-Seq,2
+dbGaP,phs000452,assay_method,RNA-Seq;WXS;WGS;Seq_DNA_SNP_MAF_Sum;Array_SNP,Microarray; WES; WGS; RNA-Seq,2
 dbGaP,phs001807,related_terms,"Fatty Liver, Alcoholic;Liver Cirrhosis, Alcoholic;Liver Diseases, Alcoholic;Alcoholic Fatty Liver;Alcoholic fatty liver disease;alcoholic Steatohepatitis","Fatty Liver, Alcoholic;Liver Cirrhosis, Alcoholic;Liver Diseases, Alcoholic;Alcoholic Fatty Liver;Alcoholic fatty liver disease;alcoholic Steatohepatitis;NCI Program Name: IOTN",6
-dbGaP,phs001807,assay_method,Array_DNA_Methylation;RNA-Seq,RNA-Seq,6
+dbGaP,phs001807,assay_method,RNA-Seq;Array_DNA_Methylation,RNA-Seq,6
 GEO,GSE97975,related_terms,Mus musculus,Mus musculus;NCI Program Name: IOTN,37
 GEO,GSE97975,assay_method,Expression profiling by high throughput sequencing,RNA-Seq,37
 GEO,GSE97975,primary_disease,Not Reported,Brain Cancer,37
