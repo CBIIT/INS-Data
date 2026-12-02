@@ -64,6 +64,10 @@ except Exception:
     # already present in the running process (e.g., set by the shell or IDE).
     pass
 
+class DbgapNonJsonResponseError(RuntimeError):
+    """A dbGaP API response could not be decoded as JSON."""
+
+
 def get_dbgap_api_data(phs:str, api_type:str):
     """Fetches data from the dbGaP Study Metadata or SSTR API in JSON format.
 
@@ -76,7 +80,7 @@ def get_dbgap_api_data(phs:str, api_type:str):
         A dictionary containing the JSON response or an API error record.
 
     Raises:
-        RuntimeError: If the API returns a non-JSON response, such as a
+        DbgapNonJsonResponseError: If the API returns a non-JSON response, such as a
             reCAPTCHA browser-verification challenge.
     """ 
 
@@ -161,7 +165,7 @@ def get_dbgap_api_data(phs:str, api_type:str):
                     "access-challenge page. Retry when the API is available."
                 )
             # Avoid dumping challenge HTML in pytest's decoder traceback.
-            raise RuntimeError(
+            raise DbgapNonJsonResponseError(
                 f"dbGaP {api_type} returned non-JSON data for {phs} "
                 f"(HTTP {response.status_code}; Content-Type: {content_type}). "
                 f"URL: {url}. {detail}"

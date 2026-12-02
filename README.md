@@ -497,6 +497,7 @@ NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or g
     - Fetches GEO/SRA metadata from NCBI using the usual environment credentials. Additional dbGaP studies also need the Advanced Search download listed below
     - Does not refresh already-saved metadata on every run
     - Reports failed gathering and stops before replacing TSVs or the saved overlay
+    - If a non-JSON dbGaP API response (including a reCAPTCHA challenge) stops a batch, the failed-attempt CSV lists each unresolved accession in that batch with the upstream error. Accessions absent from the Advanced Search download keep their separate missing-input reason
 
 3. **Apply curated tags**
     - Appends curated program names to `related_terms` as `NCI Program Name: {program}` without repeating existing values. No catalog link is added to `study_links`

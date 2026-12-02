@@ -1471,6 +1471,50 @@ class TestIotnPackagingWorkflow:
         diagnostic, = (Path(ins_config.IOTN_REPORTS_DIR) / 'failed_attempts').glob('*.csv')
         assert pd.read_csv(diagnostic)['note'].tolist() == ['API unavailable']
 
+    @pytest.mark.parametrize('body, detail', [
+        ('<html>recaptcha/challengepage/</html>', 'reCAPTCHA browser-verification challenge'),
+        ('<html>Maintenance</html>', 'HTML error or access-challenge page'),
+    ])
+    def test_dbgap_non_json_response_reports_unresolved_batch(self, workspace, body, detail):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        application.apply_iotn_catalog_tags()
+        release_files = [ins_config.DBGAP_OUTPUT_PATH, ins_config.GEO_OUTPUT_PATH,
+                         ins_config.IOTN_OVERLAY_PATH, ins_config.IOTN_COVERAGE_REPORT,
+                         ins_config.IOTN_CHANGES_REPORT]
+        before = {path: Path(path).read_bytes() for path in release_files}
+
+        ids = ['phs000002', 'phs000003', 'phs000004']
+        dbgap = next(row for row in tags if row['dataset_source_repo'] == 'dbGaP')
+        pd.DataFrame(tags + [dict(dbgap, dataset_source_id=sid) for sid in ids]).to_csv(
+            ins_config.IOTN_TAGS_CSV, index=False)
+        pd.DataFrame([{'accession': sid + '.v1.p1'} for sid in ids[:2]],
+                     columns=application.DBGAP_CSV_REQUIRED_COLS).to_csv(
+                         ins_config.IOTN_ADDITIONAL_DBGAP_CSV, index=False)
+        meta = Path(ins_config.IOTN_INTERMED_DIR) / 'dbgap_study_metadata.json'
+        meta.write_text('[]')
+        with patch('modules.gather_dbgap_data.requests.get') as request:
+            response = request.return_value
+            response.status_code = 200
+            response.headers = {'Content-Type': 'text/html'}
+            response.text = body
+            with pytest.raises(RuntimeError, match='IOTN application incomplete'):
+                application.apply_iotn_catalog_tags()
+
+        diagnostic, = (Path(ins_config.IOTN_REPORTS_DIR) / 'failed_attempts').glob('*.csv')
+        rows = pd.read_csv(diagnostic).set_index('dataset_source_id')
+        assert set(rows.index) == set(ids)
+        assert set(rows.status) == {'unresolved'}
+        batch_note = rows.at[ids[0], 'note']
+        assert rows.at[ids[1], 'note'] == batch_note
+        assert 'batch' in batch_note and detail in batch_note
+        assert 'sstr_summary returned non-JSON data for phs000002.v1.p1' in batch_note
+        assert 'HTTP 200; Content-Type: text/html' in batch_note
+        assert rows.at[ids[2], 'note'] == f'{ids[2]} not in {ins_config.IOTN_ADDITIONAL_DBGAP_CSV}'
+        assert {path: Path(path).read_bytes() for path in release_files} == before
+        assert meta.read_text() == '[]'
+
     def test_only_packaging_scans_enriched_datasets_for_character_issues(self, workspace):
         tags, _ = workspace
         Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()

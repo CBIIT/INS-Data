@@ -42,7 +42,7 @@ from Bio import Entrez
 
 import config
 from modules import preserve_iotn_overlay as iotn
-from modules.gather_dbgap_data import gather_dbgap_data
+from modules.gather_dbgap_data import DbgapNonJsonResponseError, gather_dbgap_data
 from modules.gather_dbgap_subset_clones import gather_dbgap_subset_clones
 from modules.gather_geo_data import (
     extract_ftp_metadata, ftp_to_https, get_full_geo_record, get_geo_url,
@@ -196,7 +196,8 @@ def gather_additional_dbgap_rows(ids):
 
     Returns:
         tuple: A dataframe in the gathered dbGaP schema and a dict of
-            reasons for accessions missing from the download.
+            reasons for accessions missing from the download or not gathered
+            because a non-JSON API response stopped the batch.
     """
 
     csv_path = config.IOTN_ADDITIONAL_DBGAP_CSV
@@ -221,13 +222,17 @@ def gather_additional_dbgap_rows(ids):
         filtered_csv = os.path.join(work_dir, 'dbgap_additional_input.csv')
         fetched_csv = os.path.join(work_dir, 'dbgap_additional_fetched.csv')
         wanted.to_csv(filtered_csv, index=False)
-        gather_dbgap_data(
-            filtered_csv,
-            meta_path=os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_study_metadata.json'),
-            sstr_path=os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_sstr.json'),
-            output_path=fetched_csv,
-            meta_errors_path=config.IOTN_DBGAP_API_ERRORS,
-            sstr_errors_path=config.IOTN_DBGAP_SSTR_ERRORS)
+        try:
+            gather_dbgap_data(
+                filtered_csv,
+                meta_path=os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_study_metadata.json'),
+                sstr_path=os.path.join(config.IOTN_INTERMED_DIR, 'dbgap_sstr.json'),
+                output_path=fetched_csv,
+                meta_errors_path=config.IOTN_DBGAP_API_ERRORS,
+                sstr_errors_path=config.IOTN_DBGAP_SSTR_ERRORS)
+        except DbgapNonJsonResponseError as error:
+            reasons.update(dict.fromkeys(found, f"dbGaP batch stopped: {error}"))
+            return pd.DataFrame(), reasons
         gathered = pd.read_csv(fetched_csv, dtype=str, keep_default_na=False)
     return gathered, reasons
 
