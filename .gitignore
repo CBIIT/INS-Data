@@ -22,5 +22,9 @@ data/01_intermediate/*/gathered-*/geo_ftp_metadata.json
 data/01_intermediate/*/gathered-*/geo_metadata.json
 data/01_intermediate/*/gathered-*/sra_batches/
 
+# Backup/development data
+data/01_intermediate/iotn/*/backup/
+data/01_intermediate/iotn/*/.iotn-dbgap-*/
+
 # Archived old data
 archive

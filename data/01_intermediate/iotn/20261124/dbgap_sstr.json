@@ -1,0 +1,287 @@
+[
+  {
+    "study": {
+      "accver": {
+        "accession": "phs000452",
+        "version": 5,
+        "participant_set": 2
+      },
+      "name": "Melanoma Genome Sequencing Project",
+      "bioproject_ids": [
+        {
+          "id": "PRJNA82745",
+          "type": "admin"
+        },
+        {
+          "id": "PRJNA82747",
+          "type": "data"
+        }
+      ],
+      "consent_groups": [
+        {
+          "code": 1,
+          "short_name": "GRU",
+          "name": "General Research Use",
+          "subject_count": 72,
+          "sample_count": 248
+        },
+        {
+          "code": 2,
+          "short_name": "DS-M",
+          "name": "Disease-Specific (Melanoma)",
+          "subject_count": 372,
+          "sample_count": 957
+        }
+      ],
+      "repository": "NHGRI_Melanoma_Garraway",
+      "handle": "Melanoma_Garraway",
+      "admin_ic": "NHGRI",
+      "study_status": "Released"
+    },
+    "study_stats": {
+      "cnt_subjects": {
+        "loaded": 444,
+        "has_mol_data": 231,
+        "has_public_ready_seq_data": 444,
+        "has_seq_data": 444
+      },
+      "cnt_samples": {
+        "loaded": 0,
+        "deleted": 0,
+        "updated": 1205,
+        "suppressed": 0,
+        "has_mol_data": 412,
+        "has_public_ready_seq_data": 1012,
+        "has_seq_data": 1012
+      },
+      "cnt_seq_samples": {
+        "error": 0,
+        "deleted": 0,
+        "processing": 0,
+        "waiting_for_data": 0,
+        "public": 1012,
+        "ready": 0
+      },
+      "cnt_seq_subjects": {
+        "error": 0,
+        "deleted": 0,
+        "processing": 0,
+        "waiting_for_data": 0,
+        "public": 444,
+        "ready": 0
+      },
+      "run_status": {
+        "deleted": 0,
+        "public": 1145,
+        "ready": 0,
+        "processing": 0,
+        "error": 0,
+        "waiting_for_data": 0
+      },
+      "cnt_by_consent_and_sample_use": [
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 1,
+          "is_sequence": false,
+          "sample_use": "Array_SNP",
+          "cnt_samples": 1,
+          "cnt_subjects": 1
+        },
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 1,
+          "is_sequence": false,
+          "sample_use": "Seq_DNA_SNP_MAF_Sum",
+          "cnt_samples": 94,
+          "cnt_subjects": 50
+        },
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 2,
+          "is_sequence": false,
+          "sample_use": "Seq_DNA_SNP_MAF_Sum",
+          "cnt_samples": 317,
+          "cnt_subjects": 181
+        },
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 2,
+          "is_sequence": true,
+          "sample_use": "RNA-Seq",
+          "cnt_samples": 164,
+          "cnt_subjects": 163
+        },
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 2,
+          "is_sequence": true,
+          "sample_use": "WGS",
+          "cnt_samples": 51,
+          "cnt_subjects": 25
+        },
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 1,
+          "is_sequence": true,
+          "sample_use": "WXS",
+          "cnt_samples": 152,
+          "cnt_subjects": 72
+        },
+        {
+          "phs": 452,
+          "version": 5,
+          "participant_set": 2,
+          "consent_code": 2,
+          "is_sequence": true,
+          "sample_use": "WXS",
+          "cnt_samples": 778,
+          "cnt_subjects": 369
+        }
+      ],
+      "cnt_ea_samples": {
+        "total": 0,
+        "has_seq": 0
+      },
+      "sequence_status": "Loaded (count: 88, 2024-08-22)",
+      "prev_diff": {
+        "subject": {
+          "prev_only": 0,
+          "both": 430,
+          "curr_only": 14
+        },
+        "sample": {
+          "prev_only": 0,
+          "both": 1161,
+          "curr_only": 44
+        }
+      }
+    },
+    "full_phs": "phs000452.v5.p2"
+  },
+  {
+    "study": {
+      "accver": {
+        "accession": "phs001807",
+        "version": 1,
+        "participant_set": 1
+      },
+      "name": "InTEAM Consortium - Alcoholic Hepatitis",
+      "bioproject_ids": [
+        {
+          "id": "PRJNA531222",
+          "type": "admin"
+        },
+        {
+          "id": "PRJNA531223",
+          "type": "data"
+        }
+      ],
+      "consent_groups": [
+        {
+          "code": 1,
+          "short_name": "DS-ALC-IRB-NPU-RD",
+          "name": "Disease-Specific (Alcoholism, IRB, NPU, RD)",
+          "subject_count": 90,
+          "sample_count": 90
+        }
+      ],
+      "repository": "NIAAA_InTEAM",
+      "handle": "InTEAM",
+      "admin_ic": "NIAAA",
+      "study_status": "Released"
+    },
+    "study_stats": {
+      "cnt_subjects": {
+        "loaded": 90,
+        "has_mol_data": 11,
+        "has_public_ready_seq_data": 79,
+        "has_seq_data": 79
+      },
+      "cnt_samples": {
+        "loaded": 0,
+        "deleted": 0,
+        "updated": 90,
+        "suppressed": 0,
+        "has_mol_data": 11,
+        "has_public_ready_seq_data": 79,
+        "has_seq_data": 79
+      },
+      "cnt_seq_samples": {
+        "error": 0,
+        "deleted": 0,
+        "processing": 0,
+        "waiting_for_data": 0,
+        "public": 79,
+        "ready": 0
+      },
+      "cnt_seq_subjects": {
+        "error": 0,
+        "deleted": 0,
+        "processing": 0,
+        "waiting_for_data": 0,
+        "public": 79,
+        "ready": 0
+      },
+      "run_status": {
+        "deleted": 0,
+        "public": 79,
+        "ready": 0,
+        "processing": 0,
+        "error": 0,
+        "waiting_for_data": 0
+      },
+      "cnt_by_consent_and_sample_use": [
+        {
+          "phs": 1807,
+          "version": 1,
+          "participant_set": 1,
+          "consent_code": 1,
+          "is_sequence": false,
+          "sample_use": "Array_DNA_Methylation",
+          "cnt_samples": 11,
+          "cnt_subjects": 11
+        },
+        {
+          "phs": 1807,
+          "version": 1,
+          "participant_set": 1,
+          "consent_code": 1,
+          "is_sequence": true,
+          "sample_use": "RNA-Seq",
+          "cnt_samples": 79,
+          "cnt_subjects": 79
+        }
+      ],
+      "cnt_ea_samples": {
+        "total": 0,
+        "has_seq": 0
+      },
+      "sequence_status": "Waiting for Sequence Metadata file submission",
+      "prev_diff": {
+        "subject": {
+          "prev_only": 0,
+          "both": 0,
+          "curr_only": 90
+        },
+        "sample": {
+          "prev_only": 0,
+          "both": 0,
+          "curr_only": 90
+        }
+      }
+    },
+    "full_phs": "phs001807.v1.p1"
+  }
+]

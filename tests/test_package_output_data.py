@@ -9,12 +9,17 @@ all data for INS loading.
 
 import os
 import re
+import runpy
+from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 import pytest
 
 import config as ins_config
 import modules.package_output_data as package_module
+from modules import preserve_iotn_overlay as iotn
+from modules import apply_iotn_catalog_tags as application
 from modules.package_output_data import (
     DATASET_TYPES,
     DATASET_HTML_ENTITY_EXCLUDE_COLS,
@@ -948,7 +953,7 @@ class TestPackageDbgapDatasetsEntities:
 
     @pytest.mark.parametrize("dbgap_curated", [False, True])
     def test_written_tsv_has_no_disallowed_entities(
-            self, tmp_path, dbgap_curated):
+            self, tmp_path, monkeypatch, dbgap_curated):
         from unittest.mock import patch
 
         # Round-trip through CSV to mirror how intermediate data is loaded
@@ -957,6 +962,7 @@ class TestPackageDbgapDatasetsEntities:
         df = read_csv_with_encoding_fallback(input_path)
 
         output_path = tmp_path / "dbgap_datasets.tsv"
+        monkeypatch.setattr(ins_config, 'IOTN_OVERLAY_PATH', str(tmp_path / 'iotn_overlay.tsv'))
         with patch("modules.package_output_data.config") as mock_config:
             mock_config.DBGAP_OUTPUT_PATH = str(output_path)
             mock_config.DBGAP_OUTPUT_CURATED_CLEANED = str(output_path)
@@ -1229,6 +1235,350 @@ class TestWriteSpecialCharacterScan:
         write_special_character_scan([], str(report_path))
         assert not report_path.exists()
         assert "Removed outdated report" in capsys.readouterr().out
+
+
+class TestIotnPackagingWorkflow:
+
+    @pytest.fixture
+    def workspace(self, tmp_path, monkeypatch):
+        for name, value in vars(ins_config).copy().items():
+            if isinstance(value, str) and value.startswith(('data/', 'reports/')):
+                monkeypatch.setattr(ins_config, name, str(tmp_path / value))
+
+        def raw_row(source, sid, uid):
+            datatype = iotn.SOURCES[source]['datatype']
+            values = {
+                'dataset_source_id': sid, 'dataset_uuid': uid,
+                'dataset_source_repo': source, 'dataset_title': 'Study title',
+                'description': 'Study description', 'primary_disease': 'Not Reported',
+                'study_links': f'https://example.org/{sid}',
+                'dataset_source_url': f'https://example.org/source/{sid}',
+                'assay_method': 'Source assay',
+                'sample_count': 5, 'participant_count': 5,
+            }
+            return {raw: values.get(out, '')
+                    for raw, out in ins_config.COLUMN_CONFIGS[datatype]['keep_and_rename'].items()}
+
+        def save(rows, path):
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(rows).to_csv(path, index=False)
+
+        save([raw_row('GEO', 'GSE1', '00000000-0000-0000-0000-000000000001')],
+             ins_config.GEO_INTERMED_PATH)
+        extra = raw_row('GEO', 'GSE2', '00000000-0000-0000-0000-000000000002')
+        application.save_overlay(package_module.standardize_data(
+            pd.DataFrame([extra]), ins_config.COLUMN_CONFIGS, 'geo_dataset'))
+        save([raw_row('dbGaP', 'phs000001', '00000000-0000-0000-0000-000000000003')],
+             ins_config.DBGAP_INTERMED_PATH)
+        save([{'accession': 'phs000001.v1.p1'}],
+             Path(ins_config.DBGAP_SUBSET_INPUT_DIR) /
+             f'CRDC_subset_{ins_config.DBGAP_CSV_VERSION}.csv')
+        tags = [
+            {'dataset_source_repo': 'GEO', 'dataset_source_id': 'GSE1',
+             'related_terms': 'ARTNet;IOTN', 'primary_disease': 'Lung Cancer',
+             'related_diseases': '', 'assay_method': 'scRNA-Seq'},
+            {'dataset_source_repo': 'GEO', 'dataset_source_id': 'GSE2',
+             'related_terms': 'IOTN', 'primary_disease': 'Breast Cancer',
+             'related_diseases': '', 'assay_method': 'RNA-Seq'},
+            {'dataset_source_repo': 'dbGaP', 'dataset_source_id': 'phs000001',
+             'related_terms': 'IOTN', 'primary_disease': '',
+             'related_diseases': '', 'assay_method': 'WES'},
+            {'dataset_source_repo': 'SRA', 'dataset_source_id': 'SRP1',
+             'related_terms': 'IOTN', 'primary_disease': '',
+             'related_diseases': '', 'assay_method': 'RNA-Seq'},
+        ]
+        save(tags, ins_config.IOTN_TAGS_CSV)
+        for path in [ins_config.GEO_OUTPUT_PATH, ins_config.DBGAP_OUTPUT_PATH,
+                     ins_config.SRA_OUTPUT_CURATED_CLEANED,
+                     ins_config.DBGAP_SUBSET_CLONES_OUTPUT_PATH]:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_bytes(b'existing output')
+        return tags, extra
+
+    def test_package_preserves_iotn_without_changing_qa_hash_or_clone_workflow(self, workspace, capsys):
+        events = []
+        original_qa = package_module.run_output_character_qa
+        original_hash = package_module.generate_md5_hash_file
+
+        def check_qa(files, *args):
+            events.append('qa')
+            assert ('dbgap_dataset', ins_config.DBGAP_SUBSET_CLONES_OUTPUT_PATH) not in files
+            for path in [ins_config.GEO_OUTPUT_PATH, ins_config.DBGAP_OUTPUT_PATH]:
+                frame = pd.read_csv(path, sep='\t', keep_default_na=False)
+                assert not frame['study_links'].str.contains(
+                    ins_config.IOTN_CATALOG_URL, regex=False).any()
+            return original_qa(files, *args)
+
+        def check_hash(directory):
+            events.append('hash')
+            assert events == ['qa', 'hash']
+            return original_hash(directory)
+
+        with patch.object(package_module, 'run_output_character_qa', side_effect=check_qa), \
+                patch.object(package_module, 'generate_md5_hash_file', side_effect=check_hash), \
+                patch.object(package_module, 'preserve_iotn_overlay',
+                             wraps=package_module.preserve_iotn_overlay) as preserve, \
+                patch('socket.socket.connect', side_effect=AssertionError('Network in packaging')):
+            package_module.package_output_data()
+        assert preserve.call_count == 2
+        output = capsys.readouterr().out
+        assert 'Checking IOTN catalog tags for GEO datasets...' in output
+        assert 'IOTN GEO: 2/2 catalog studies included; additional datasets: 1; field updates: 6.' in output
+        assert 'IOTN dbGaP: 1/1 catalog studies included; additional datasets: 0; field updates: 2.' in output
+        geo_path = Path(ins_config.GEO_OUTPUT_PATH)
+        geo = pd.read_csv(geo_path, sep='\t', keep_default_na=False).set_index('dataset_source_id')
+        assert geo.at['GSE1', 'related_terms'] == (
+            'NCI Program Name: ARTNet;NCI Program Name: IOTN')
+        assert geo.at['GSE1', 'assay_method'] == 'scRNA-Seq'
+        assert geo.at['GSE2', 'assay_method'] == 'RNA-Seq'
+        assert geo.at['GSE1', 'study_links'] == 'https://example.org/GSE1'
+        assert geo.at['GSE2', 'study_links'] == 'https://example.org/GSE2'
+        assert geo.at['GSE2', 'primary_disease'] == 'Breast Cancer'
+        dbgap = pd.read_csv(
+            ins_config.DBGAP_OUTPUT_PATH, sep='\t', keep_default_na=False
+        ).set_index('dataset_source_id')
+        assert dbgap.at['phs000001', 'assay_method'] == 'WES'
+        assert dbgap.at['phs000001', 'study_links'] == 'https://example.org/phs000001'
+        assert Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).read_bytes() == b'existing output'
+        assert Path(ins_config.DBGAP_SUBSET_CLONES_OUTPUT_PATH).read_bytes() == b'existing output'
+        overlay_before = Path(ins_config.IOTN_OVERLAY_PATH).read_bytes()
+        first = geo_path.read_bytes()
+        package_module.package_output_data()
+        assert geo_path.read_bytes() == first
+        geo_path.unlink()
+        package_module.package_output_data()
+        assert geo_path.read_bytes() == first
+        assert Path(ins_config.IOTN_OVERLAY_PATH).read_bytes() == overlay_before
+
+        tags, _ = workspace
+        tags[0]['related_terms'] = 'DRSN;IOTN'
+        tags[0]['primary_disease'] = 'Breast Cancer'
+        pd.DataFrame([row for row in tags if row['dataset_source_id'] != 'GSE2']).to_csv(
+            ins_config.IOTN_TAGS_CSV, index=False)
+        package_module.package_output_data()
+        updated = pd.read_csv(geo_path, sep='\t', keep_default_na=False)
+        assert updated.dataset_source_id.tolist() == ['GSE1']
+        assert updated.iloc[0].related_terms == (
+            'NCI Program Name: DRSN;NCI Program Name: IOTN')
+        assert updated.iloc[0].primary_disease == 'Breast Cancer'
+        assert updated.iloc[0].assay_method == 'scRNA-Seq'
+        assert updated.iloc[0].study_links == 'https://example.org/GSE1'
+
+    def test_missing_tags_with_active_overlay_does_not_overwrite_source(self, workspace):
+        Path(ins_config.IOTN_TAGS_CSV).unlink()
+        with pytest.raises(FileNotFoundError):
+            package_module.package_output_data()
+        assert Path(ins_config.GEO_OUTPUT_PATH).read_bytes() == b'existing output'
+        assert Path(ins_config.DBGAP_OUTPUT_PATH).read_bytes() == b'existing output'
+
+    def test_initial_packaging_does_not_require_iotn_inputs(self, workspace, capsys):
+        Path(ins_config.IOTN_OVERLAY_PATH).unlink()
+        Path(ins_config.IOTN_TAGS_CSV).unlink()
+        package_module.package_output_data()
+        geo = pd.read_csv(ins_config.GEO_OUTPUT_PATH, sep='\t', keep_default_na=False)
+        assert geo.dataset_source_id.tolist() == ['GSE1']
+        assert geo.iloc[0].related_terms == ''
+        assert 'apply_iotn_catalog_tags after packaging' in capsys.readouterr().out
+
+    def test_legacy_catalog_link_without_overlay_requires_restore(self, workspace):
+        package_module.package_output_data()
+        geo = pd.read_csv(
+            ins_config.GEO_OUTPUT_PATH, sep='\t', dtype=str, keep_default_na=False)
+        geo['related_terms'] = ''
+        geo.loc[geo.dataset_source_id == 'GSE1', 'study_links'] = (
+            'https://www.IOTNmoonshot.org/en/resources/data-sharing-catalog/')
+        geo.to_csv(ins_config.GEO_OUTPUT_PATH, sep='\t', index=False)
+        dbgap = pd.read_csv(
+            ins_config.DBGAP_OUTPUT_PATH, sep='\t', dtype=str, keep_default_na=False)
+        dbgap['related_terms'] = ''
+        dbgap.to_csv(ins_config.DBGAP_OUTPUT_PATH, sep='\t', index=False)
+        Path(ins_config.IOTN_OVERLAY_PATH).unlink()
+
+        with pytest.raises(ValueError, match='IOTN-tagged outputs exist'):
+            application.apply_iotn_catalog_tags()
+
+    def test_unrelated_source_run_does_not_require_iotn_inputs(self, workspace):
+        Path(ins_config.GEO_INTERMED_PATH).unlink()
+        Path(ins_config.DBGAP_INTERMED_PATH).unlink()
+        Path(ins_config.IOTN_TAGS_CSV).unlink()
+        row = {column: '' for column in
+               ins_config.COLUMN_CONFIGS['dceg_dataset']['keep_and_rename']}
+        row.update(dataset_source_id='cohort1', dataset_title='DCEG cohort',
+                   dataset_source_repo='DCEG')
+        Path(ins_config.DCEG_CURATED_INTERMED_PATH).parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame([row]).to_csv(ins_config.DCEG_CURATED_INTERMED_PATH, sep='\t', index=False)
+        with patch.object(package_module, 'preserve_iotn_overlay') as preserve:
+            package_module.package_output_data()
+        preserve.assert_not_called()
+        dceg = pd.read_csv(ins_config.DCEG_OUTPUT_PATH, sep='\t')
+        assert dceg.dataset_source_id.tolist() == ['cohort1']
+        assert dceg.dataset_source_repo.tolist() == ['DCEG']
+        assert Path(ins_config.GEO_OUTPUT_PATH).read_bytes() == b'existing output'
+
+    def test_no_argument_application_reads_outputs_and_reuses_saved_metadata(self, workspace):
+        _, extra = workspace
+        Path(ins_config.IOTN_OVERLAY_PATH).unlink()
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        Path(ins_config.GEO_INTERMED_PATH).unlink()
+        Path(ins_config.DBGAP_INTERMED_PATH).unlink()
+        with patch.object(application, 'gather_additional_rows_by_id',
+                          return_value=(pd.DataFrame([extra]), {})) as fetch:
+            application.apply_iotn_catalog_tags()
+            first = Path(ins_config.GEO_OUTPUT_PATH).read_bytes()
+            geo = pd.read_csv(
+                ins_config.GEO_OUTPUT_PATH, sep='\t', keep_default_na=False
+            ).set_index('dataset_source_id')
+            assert geo.at['GSE1', 'related_terms'] == (
+                'NCI Program Name: ARTNet;NCI Program Name: IOTN')
+            assert geo.at['GSE1', 'assay_method'] == 'scRNA-Seq'
+            assert geo.at['GSE2', 'related_terms'] == 'NCI Program Name: IOTN'
+            assert geo.at['GSE2', 'assay_method'] == 'RNA-Seq'
+            assert geo.at['GSE1', 'study_links'] == 'https://example.org/GSE1'
+            assert geo.at['GSE2', 'study_links'] == 'https://example.org/GSE2'
+            assert not geo['study_links'].str.contains(
+                ins_config.IOTN_CATALOG_URL, regex=False).any()
+            application.apply_iotn_catalog_tags()
+        assert fetch.call_count == 1
+        assert fetch.call_args.args[0] == {'GSE2'}
+        assert Path(ins_config.GEO_OUTPUT_PATH).read_bytes() == first
+        cached = iotn.load_overlay()
+        assert cached.iloc[0].dataset_uuid == extra['dataset_uuid']
+        assert cached.iloc[0].primary_disease == 'Not Reported'
+        report = pd.read_csv(ins_config.IOTN_COVERAGE_REPORT).set_index('dataset_source_id')
+        assert report.at['GSE1', 'status'] == 'in_ins'
+        assert report.at['GSE2', 'status'] == 'added'
+        assert report.at['SRP1', 'status'] == 'not_packaged'
+
+    def test_new_missing_study_warns_then_failed_application_preserves_saved_files(self, workspace, capsys):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        application.apply_iotn_catalog_tags()
+        tags.append(dict(tags[0], dataset_source_id='GSE3'))
+        pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
+        package_module.package_output_data()
+        assert 'GEO GSE3' in capsys.readouterr().out
+        paths = [ins_config.GEO_OUTPUT_PATH, ins_config.DBGAP_OUTPUT_PATH,
+                 ins_config.IOTN_OVERLAY_PATH, ins_config.IOTN_COVERAGE_REPORT,
+                 ins_config.IOTN_CHANGES_REPORT]
+        before = {path: Path(path).read_bytes() for path in paths}
+        with patch.object(application, 'gather_additional_rows_by_id',
+                          return_value=(pd.DataFrame(), {'GSE3': 'API unavailable'})):
+            with pytest.raises(RuntimeError, match='API unavailable'):
+                application.apply_iotn_catalog_tags()
+        assert {path: Path(path).read_bytes() for path in paths} == before
+        diagnostic, = (Path(ins_config.IOTN_REPORTS_DIR) / 'failed_attempts').glob('*.csv')
+        assert pd.read_csv(diagnostic)['note'].tolist() == ['API unavailable']
+
+    @pytest.mark.parametrize('body, detail', [
+        ('<html>recaptcha/challengepage/</html>', 'reCAPTCHA browser-verification challenge'),
+        ('<html>Maintenance</html>', 'HTML error or access-challenge page'),
+    ])
+    def test_dbgap_non_json_response_reports_unresolved_batch(self, workspace, body, detail):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        application.apply_iotn_catalog_tags()
+        release_files = [ins_config.DBGAP_OUTPUT_PATH, ins_config.GEO_OUTPUT_PATH,
+                         ins_config.IOTN_OVERLAY_PATH, ins_config.IOTN_COVERAGE_REPORT,
+                         ins_config.IOTN_CHANGES_REPORT]
+        before = {path: Path(path).read_bytes() for path in release_files}
+
+        ids = ['phs000002', 'phs000003', 'phs000004']
+        dbgap = next(row for row in tags if row['dataset_source_repo'] == 'dbGaP')
+        pd.DataFrame(tags + [dict(dbgap, dataset_source_id=sid) for sid in ids]).to_csv(
+            ins_config.IOTN_TAGS_CSV, index=False)
+        pd.DataFrame([{'accession': sid + '.v1.p1'} for sid in ids[:2]],
+                     columns=application.DBGAP_CSV_REQUIRED_COLS).to_csv(
+                         ins_config.IOTN_ADDITIONAL_DBGAP_CSV, index=False)
+        meta = Path(ins_config.IOTN_INTERMED_DIR) / 'dbgap_study_metadata.json'
+        meta.write_text('[]')
+        with patch('modules.gather_dbgap_data.requests.get') as request:
+            response = request.return_value
+            response.status_code = 200
+            response.headers = {'Content-Type': 'text/html'}
+            response.text = body
+            with pytest.raises(RuntimeError, match='IOTN application incomplete'):
+                application.apply_iotn_catalog_tags()
+
+        diagnostic, = (Path(ins_config.IOTN_REPORTS_DIR) / 'failed_attempts').glob('*.csv')
+        rows = pd.read_csv(diagnostic).set_index('dataset_source_id')
+        assert set(rows.index) == set(ids)
+        assert set(rows.status) == {'unresolved'}
+        batch_note = rows.at[ids[0], 'note']
+        assert rows.at[ids[1], 'note'] == batch_note
+        assert 'batch' in batch_note and detail in batch_note
+        assert 'sstr_summary returned non-JSON data for phs000002.v1.p1' in batch_note
+        assert 'HTTP 200; Content-Type: text/html' in batch_note
+        assert rows.at[ids[2], 'note'] == f'{ids[2]} not in {ins_config.IOTN_ADDITIONAL_DBGAP_CSV}'
+        assert {path: Path(path).read_bytes() for path in release_files} == before
+        assert meta.read_text() == '[]'
+
+    def test_only_packaging_scans_enriched_datasets_for_character_issues(self, workspace):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        tags[0]['assay_method'] = 'Lost \ufffd text'
+        pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
+        with patch.object(package_module, 'scan_output_tsv', side_effect=AssertionError('QA during tagging')):
+            application.apply_iotn_catalog_tags()
+        assert set(Path(ins_config.IOTN_REPORTS_DIR).glob('*.csv')) == {
+            Path(ins_config.IOTN_COVERAGE_REPORT), Path(ins_config.IOTN_CHANGES_REPORT)}
+        package_module.package_output_data()
+        details = pd.read_csv(ins_config.SPECIAL_CHARACTER_OUTPUT_DETAILS_PATH)
+        assert ((details.file == ins_config.GEO_OUTPUT_PATH) & (details.column == 'assay_method')
+                & (details.check == 'replacement_char')).any()
+
+    def test_late_error_preserves_last_successful_reports(self, workspace):
+        tags, _ = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        application.apply_iotn_catalog_tags()
+        paths = [ins_config.IOTN_COVERAGE_REPORT, ins_config.IOTN_CHANGES_REPORT]
+        before = [Path(p).read_bytes() for p in paths]
+        tags[0]['assay_method'] = 'RNA-Seq'
+        pd.DataFrame(tags).to_csv(ins_config.IOTN_TAGS_CSV, index=False)
+        with patch.object(application, 'generate_md5_hash_file', side_effect=OSError('disk full')):
+            with pytest.raises(OSError, match='disk full'):
+                application.apply_iotn_catalog_tags()
+        assert [Path(p).read_bytes() for p in paths] == before
+
+    def test_standalone_entrypoint_prints_banner_and_no_change_summary(self, workspace, capsys):
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        package_module.package_output_data()
+        capsys.readouterr()
+        with patch('socket.socket.connect', side_effect=AssertionError('Unexpected network')):
+            runpy.run_path(application.__file__, run_name='__main__')
+        output = capsys.readouterr().out
+        assert 'Running apply_iotn_catalog_tags.py as standalone module...' in output
+        assert 'IOTN CATALOG TAGS:' in output
+        assert 'No additional GEO studies need gathering.' in output
+        assert 'No changes for GEO. Packaged TSV left unchanged.' in output
+        assert 'IOTN Catalog Tags Summary' in output
+        assert 'fields updated:   0' in output
+
+    def test_source_takeover_uses_fresh_metadata_but_retains_additional_uuid(self, workspace):
+        tags, extra = workspace
+        Path(ins_config.SRA_OUTPUT_CURATED_CLEANED).unlink()
+        for _ in range(2):
+            package_module.package_output_data()
+            coverage = application.apply_iotn_catalog_tags()['coverage'].set_index('dataset_source_id')
+            assert coverage.at['GSE2', 'status'] == 'added'
+        fresh = dict(extra, dataset_uuid='00000000-0000-0000-0000-000000000099',
+                     dataset_title='Fresh source title', primary_disease='Pancreatic Cancer')
+        pd.DataFrame([fresh]).to_csv(ins_config.GEO_INTERMED_PATH, index=False)
+        pd.DataFrame([row for row in tags if row['dataset_source_id'] != 'GSE1']).to_csv(
+            ins_config.IOTN_TAGS_CSV, index=False)
+        package_module.package_output_data()
+        geo = pd.read_csv(ins_config.GEO_OUTPUT_PATH, sep='\t')
+        assert len(geo) == 1
+        assert geo.iloc[0].dataset_uuid == extra['dataset_uuid']
+        assert geo.iloc[0].dataset_title == 'Fresh source title'
+        assert geo.iloc[0].primary_disease == 'Pancreatic Cancer'
+        assert geo.iloc[0].assay_method == 'RNA-Seq'
+        coverage = application.apply_iotn_catalog_tags()['coverage'].set_index('dataset_source_id')
+        assert coverage.at['GSE2', 'status'] == 'in_ins'
 
 
 # ============================================================

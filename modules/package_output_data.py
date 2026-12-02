@@ -18,6 +18,7 @@ import pandas as pd
 import re
 
 import config
+from modules.preserve_iotn_overlay import preserve_iotn_overlay, write_dataset
 
 
 # Dataset-like datatypes, all mapped to the general 'dataset' node type
@@ -855,14 +856,13 @@ def package_dbgap_datasets(df_dbgap_datasets, column_configs, dbgap_curated=Fals
     # Standardize and validate data
     df_dbgap_datasets_output = standardize_data(df_dbgap_datasets, column_configs, 
                                         datatype='dbgap_dataset')
+    df_dbgap_datasets_output, added = preserve_iotn_overlay(df_dbgap_datasets_output, 'dbGaP')
 
     # Export as TSV
     output_filepath = config.DBGAP_OUTPUT_PATH
     if dbgap_curated: 
         output_filepath = config.DBGAP_OUTPUT_CURATED_CLEANED
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_dbgap_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
+    write_dataset(df_dbgap_datasets_output, output_filepath, added)
 
     print(f"Done! Final dbGaP Datasets data saved as {output_filepath}.")
 
@@ -911,12 +911,11 @@ def package_geo_datasets(df_geo_datasets, column_configs):
     # Standardize and validate data
     df_geo_datasets_output = standardize_data(df_geo_datasets, column_configs, 
                                         datatype='geo_dataset')
+    df_geo_datasets_output, added = preserve_iotn_overlay(df_geo_datasets_output, 'GEO')
 
     # Export as TSV
     output_filepath = config.GEO_OUTPUT_PATH
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_geo_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
+    write_dataset(df_geo_datasets_output, output_filepath, added)
 
     print(f"Done! Final GEO Datasets data saved as {output_filepath}.")
 
@@ -931,14 +930,13 @@ def package_sra_datasets(df_sra_datasets, column_configs, sra_curated=False):
     # Standardize and validate data
     df_sra_datasets_output = standardize_data(df_sra_datasets, column_configs, 
                                         datatype='sra_dataset')
+    df_sra_datasets_output, added = preserve_iotn_overlay(df_sra_datasets_output, 'SRA')
 
     # Export as TSV
     output_filepath = config.SRA_OUTPUT_PATH
     if sra_curated: 
         output_filepath = config.SRA_OUTPUT_CURATED_CLEANED
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_sra_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
+    write_dataset(df_sra_datasets_output, output_filepath, added)
 
     print(f"Done! Final SRA Datasets data saved as {output_filepath}.")
 

@@ -806,6 +806,43 @@ SRA_OUTPUT_CURATED_CLEANED = OUTPUT_GATHERED_DIR +"/"+ "sra_datasets_curated_cle
 SRA_DROPPED_STUDIES_PATH = REPORTS_GATHERED_DIR +"/"+ "sra_dropped_studies.csv"
 
 
+# IOTN DATA CATALOG
+# Run apply_iotn_catalog_tags.py after packaging to gather additional studies and
+# save an IOTN-only overlay. Later packaging reuses it at the source TSV writers.
+
+# Version (date) of the curated IOTN tags CSV. Must match the input filename suffix
+IOTN_CATALOG_VERSION = "20261124"      # <-- CHANGE VERSION HERE
+
+# IOTN Data Sharing Catalog source. Not added to study_links; used only to recognize
+# outputs tagged by earlier releases when the overlay is missing
+IOTN_CATALOG_URL = "https://www.iotnmoonshot.org/en/resources/data-sharing-catalog"
+
+# IOTN inputs
+IOTN_INPUT_DIR = INPUT_DIR + "iotn/"
+
+# Hand-curated, one row per dbGaP/GEO/SRA study (see README "Apply IOTN Catalog Tags").
+# Columns: dataset_source_repo, dataset_source_id, related_terms, primary_disease,
+# related_diseases, assay_method
+IOTN_TAGS_CSV = IOTN_INPUT_DIR + "INS_IOTNCatalog_tags_" + IOTN_CATALOG_VERSION + ".csv"
+
+# dbGaP Advanced Search CSV download that includes the IOTN dbGaP studies missing from INS.
+# Needed only when additional dbGaP studies exist. Extra rows are ignored
+IOTN_ADDITIONAL_DBGAP_CSV = IOTN_INPUT_DIR + "dbgap_additional_studies_" + IOTN_CATALOG_VERSION + ".csv"
+
+# Retained IOTN-only metadata in packaged schema, before adding tags.
+# Copy the overlay forward when changing the catalog version to preserve UUIDs.
+IOTN_INTERMED_DIR = INTERMED_DIR + "iotn/" + IOTN_CATALOG_VERSION + "/"
+IOTN_OVERLAY_PATH = IOTN_INTERMED_DIR + "iotn_overlay.tsv"
+IOTN_BACKUP_DIR = IOTN_INTERMED_DIR + "backup/"
+
+# IOTN reports
+IOTN_REPORTS_DIR = "reports/iotn/" + IOTN_CATALOG_VERSION + "/"
+IOTN_COVERAGE_REPORT = IOTN_REPORTS_DIR + "iotn_coverage.csv"
+IOTN_CHANGES_REPORT = IOTN_REPORTS_DIR + "iotn_changes.csv"
+IOTN_DBGAP_API_ERRORS = IOTN_REPORTS_DIR + "api_errors_study_metadata.csv"
+IOTN_DBGAP_SSTR_ERRORS = IOTN_REPORTS_DIR + "api_errors_sstr.csv"
+
+
 # CEDCD
 
 # CEDCD input file provided by CEDCD team 

@@ -64,6 +64,10 @@ except Exception:
     # already present in the running process (e.g., set by the shell or IDE).
     pass
 
+class DbgapNonJsonResponseError(RuntimeError):
+    """A dbGaP API response could not be decoded as JSON."""
+
+
 def get_dbgap_api_data(phs:str, api_type:str):
     """Fetches data from the dbGaP Study Metadata or SSTR API in JSON format.
 
@@ -73,8 +77,11 @@ def get_dbgap_api_data(phs:str, api_type:str):
             Determines which dbGaP API will be called.
 
     Returns:
-        A dictionary containing the entire JSON response from the dbGaP API,
-            or None if the request fails.
+        A dictionary containing the JSON response or an API error record.
+
+    Raises:
+        DbgapNonJsonResponseError: If the API returns a non-JSON response, such as a
+            reCAPTCHA browser-verification challenge.
     """ 
 
     if api_type == 'study_metadata':
@@ -140,7 +147,29 @@ def get_dbgap_api_data(phs:str, api_type:str):
 
     else:
         # Parse the response as JSON
-        record = json.loads(response.text)
+        try:
+            record = json.loads(response.text)
+        except json.JSONDecodeError as error:
+            content_type = response.headers.get('Content-Type', 'not provided')
+            is_recaptcha = 'recaptcha/challengepage' in response.text.lower()
+            if is_recaptcha:
+                detail = (
+                    "The response contains a reCAPTCHA browser-verification "
+                    "challenge; Python requests cannot execute the browser "
+                    "verification. Please contact NCBI for supported "
+                    "programmatic access."
+                )
+            else:
+                detail = (
+                    "The endpoint may be returning an HTML error or "
+                    "access-challenge page. Retry when the API is available."
+                )
+            # Avoid dumping challenge HTML in pytest's decoder traceback.
+            raise DbgapNonJsonResponseError(
+                f"dbGaP {api_type} returned non-JSON data for {phs} "
+                f"(HTTP {response.status_code}; Content-Type: {content_type}). "
+                f"URL: {url}. {detail}"
+            ) from (None if is_recaptcha else error)
 
         # Check for other unsuccessful responses (status code 200 is success)
         if response.status_code != 200:
@@ -1034,16 +1063,32 @@ def tag_storage_distribution(dbgap_df:pd.DataFrame) -> pd.DataFrame:
 
 
 
-def gather_dbgap_data(input_csv:str):
+def gather_dbgap_data(input_csv:str,
+                      meta_path:str=None,
+                      sstr_path:str=None,
+                      output_path:str=None,
+                      meta_errors_path:str=None,
+                      sstr_errors_path:str=None):
     """Gather dbGaP study data from multiple sources.
 
     Args:
         input_csv (str): Filepath of CSV containing download of studies of 
             interest from the dbGaP Advanced Search UI
+        meta_path, sstr_path, output_path, meta_errors_path, sstr_errors_path
+            (str, optional): Alternate locations for the raw API results,
+            gathered dataset CSV, and API error reports. Each defaults to its
+            config.py path, so a side run (e.g. a handful of extra studies)
+            does not overwrite the main dbGaP intermediates.
 
     Returns:
         None. Exports a csv of dbGaP datasets
     """
+
+    meta_path = meta_path or config.DBGAP_META_INTERMED_PATH
+    sstr_path = sstr_path or config.DBGAP_SSTR_INTERMED_PATH
+    output_path = output_path or config.DBGAP_INTERMED_PATH
+    meta_errors_path = meta_errors_path or config.DBGAP_META_ERRORS
+    sstr_errors_path = sstr_errors_path or config.DBGAP_SSTR_ERRORS
 
     print(f"\n---\nDATASETS - dbGaP:\n"
         f"Gathering, formatting, and saving dbGaP dataset metadata...\n---\n")
@@ -1070,12 +1115,12 @@ def gather_dbgap_data(input_csv:str):
     # Get raw responses from the dbGaP Study Metadata API and store as file
     build_bulk_raw_dbgap_api_data(phs_list, 
                                   'study_metadata',
-                                  config.DBGAP_META_INTERMED_PATH,
-                                  config.DBGAP_META_ERRORS)
+                                  meta_path,
+                                  meta_errors_path)
 
     # Process Study Metadata
     metadata_df = build_dbgap_df_from_json('study_metadata',
-                                           config.DBGAP_META_INTERMED_PATH)
+                                           meta_path)
 
 
     print(f"\nProcessing dbGaP SSTR API results...\n")
@@ -1083,11 +1128,11 @@ def gather_dbgap_data(input_csv:str):
     # Get raw responses from the dbGaP SSTR API and store as file
     build_bulk_raw_dbgap_api_data(phs_list, 
                                   'sstr_summary',
-                                  config.DBGAP_SSTR_INTERMED_PATH,
-                                  config.DBGAP_SSTR_ERRORS)
+                                  sstr_path,
+                                  sstr_errors_path)
     
     sstr_df = build_dbgap_df_from_json('sstr_summary',
-                                       config.DBGAP_SSTR_INTERMED_PATH)
+                                       sstr_path)
 
 
     print(f"\nMerging dbGaP data from multiple sources...")
@@ -1146,9 +1191,10 @@ def gather_dbgap_data(input_csv:str):
     dbgap_df = tag_storage_distribution(dbgap_df)
 
     # Export final merged df as CSV 
-    dbgap_df.to_csv(config.DBGAP_INTERMED_PATH, index=False, na_rep='')
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    dbgap_df.to_csv(output_path, index=False, na_rep='')
 
-    print(f"\nSuccess! dbGaP data saved to {config.DBGAP_INTERMED_PATH}.\n")
+    print(f"\nSuccess! dbGaP data saved to {output_path}.\n")
 
 
 

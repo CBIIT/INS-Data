@@ -67,6 +67,7 @@ The workflow is supported by additional, independent steps run as needed:
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
+- [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
 - [Process Curated Sources (DCEG Cohorts, NCCR, DCTD)](#process-curated-sources)
 - [Curate Resources](#curate-resources)
 - [Check URL Health](#check-url-health)
@@ -391,6 +392,7 @@ NOTE: This module is intended to automate the effort to gather a large number of
 2. **Enrich dataset data with dbGaP API resources**
     - Use the [dbGaP Study Metadata API](https://submit.ncbi.nlm.nih.gov/dbgap/api/v1/docs/) to gather additional study metadata for each phs
     - Use the [dbGaP SSTR API](https://www.ncbi.nlm.nih.gov/gap/sstr/swagger/) to gather additional study metadata for each phs
+    - NOTE: An endpoint can return an HTML error or access-challenge page even with HTTP status 200. Gathering stops with the accession, URL, status, and content type rather than treating that response as metadata. If a reCAPTCHA browser-verification challenge is detected, contact NCBI for supported programmatic access. Investigate or retry other non-JSON responses when the API is available. This also applies to additional IOTN dbGaP studies.
 
 3. **Enrich dataset data with NCI administrative information**
     - Use a file received from the NCI Office of Data Sharing (ODS) that monitors dbGaP data submissions as input
@@ -468,6 +470,116 @@ NOTE: This module should be run **after** `package_output_data.py` has produced 
 
 3. **Save subset clones output**
     - Saves the cloned dataset entries as `dbgap_subset_clones.tsv` in the versioned `data/02_output/dbgap/` directory
+
+## Apply IOTN Catalog Tags
+
+**This independent step applies curated IOTN catalog tags to packaged dbGaP, GEO, and SRA datasets.** Studies from the [IOTN Data Sharing Catalog](https://www.iotnmoonshot.org/en/resources/data-sharing-catalog) keep their real source repository. Later packaging preserves the enrichment using a small IOTN-only overlay. Studies without a dbGaP, GEO, or SRA ID are left out.
+
+The catalog rarely changes, so it is curated **by hand** into a small tags file with one row per study. The module applies that file exactly as written and does no parsing or lookups of the original catalog. See [Curating the IOTN Tags File](#curating-the-iotn-tags-file).
+
+### IOTN Catalog Workflow
+
+All IOTN catalog application steps are handled within the `apply_iotn_catalog_tags.py` module and can be run as an independent process from the repository root:
+
+```bash
+python -m modules.apply_iotn_catalog_tags
+```
+
+NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or gather newly missing studies. Neither command needs arguments. When revising or removing existing tags, run packaging first; the standalone application is additive.
+
+1. **Load curated tags and packaged datasets**
+    - Reads the hand-curated tags CSV and the configured dbGaP/GEO/SRA TSVs, not normal source intermediates
+    - Prefers curated clean dbGaP/SRA outputs when present. Ensure these are current, not stale alternate outputs
+    - Reports a missing source TSV as `not_packaged`
+
+2. **Gather additional studies**
+    - Reuses saved additional metadata and gathers studies absent from both the packaged TSVs and the overlay
+    - Fetches GEO/SRA metadata from NCBI using the usual environment credentials. Additional dbGaP studies also need the Advanced Search download listed below
+    - Does not refresh already-saved metadata on every run
+    - Reports failed gathering and stops before replacing TSVs or the saved overlay
+    - If a non-JSON dbGaP API response (including a reCAPTCHA challenge) stops a batch, the failed-attempt CSV lists each unresolved accession in that batch with the upstream error. Accessions absent from the Advanced Search download keep their separate missing-input reason
+
+3. **Apply curated tags**
+    - Appends curated program names to `related_terms` as `NCI Program Name: {program}` without repeating existing values. No catalog link is added to `study_links`
+    - Replaces `assay_method` with the curated IOTN value when that value is not blank
+    - Fills GEO/SRA diseases only when the primary disease is blank or `Not Reported`; leaves dbGaP diseases alone
+    - Reports sibling and disease-vocabulary warnings without making automatic corrections
+
+4. **Save outputs and reports**
+    - Saves untagged additional metadata and stable UUIDs for reuse during later packaging
+    - Backs up changed source TSVs, stages each replacement beside its destination, and swaps it into place only after serialization succeeds; leaves unchanged source TSVs alone
+    - Regenerates curated dbGaP subset clones and updates gathered-output checksums
+    - Publishes coverage and field changes together. Character QA runs during packaging, not during standalone IOTN tagging
+
+### Preserve IOTN During Packaging
+
+After initialization, packaging alone preserves IOTN enrichment and additional studies without network access:
+
+```bash
+python -m modules.package_output_data
+```
+
+The `preserve_iotn_overlay.py` helper runs at each dbGaP/GEO/SRA writer, after normal standardization and before saving the TSV. It reads only the curated tags and saved IOTN-only metadata. Source selection, packaging order, other repositories, and QA/checksum steps are unchanged.
+
+1. **Keep fresh source metadata**
+    - Matches by repository plus accession and appends saved studies only when still listed in the tags CSV and absent from the fresh source
+    - Retains supplemental UUIDs on normal-source takeover without replacing fresh titles, diseases, or other metadata
+    - Requires the configured packaged columns for each source represented in a nonempty overlay. Every published IOTN-involved row must have a nonblank `type` and `dataset_source_url`. A blank curated assay leaves the source assay unchanged
+
+2. **Reapply current tags**
+    - Rebuilds enrichment from the tags CSV rather than copying old merged output columns
+    - Revising or removing a tags row replaces or removes its earlier contribution on a fresh package
+    - Removing a tags row also removes any supplement-only record, but not an independently gathered study. Keep retired overlay rows for their UUIDs
+
+3. **Report checks and updates**
+    - Prints an IOTN check for each source, followed by included-study, additional-dataset, and field-update counts, including zero-change results
+    - Without a saved overlay, leaves the source unchanged and prints initialization instructions
+    - With an overlay, warns about newly missing metadata so the standalone application can gather it after packaging
+    - Missing or malformed required files for an active overlay raise an error at the affected source writer, not a pipeline-wide preflight
+
+NOTE: Packaging does not regenerate clones. Run the standalone IOTN application or the existing clone module after a dbGaP refresh.
+
+### IOTN Input and Output Files
+
+Inputs in `data/00_input/iotn/` (versions are set by `IOTN_CATALOG_VERSION` in `config.py`):
+
+- `INS_IOTNCatalog_tags_{version}.csv`: the hand-curated tags file (required)
+- `dbgap_additional_studies_{version}.csv`: an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV download covering additional dbGaP studies absent from the packaged output and saved overlay
+- `INS_IOTNCatalog_curated_{version}.csv`: the original catalog. It is the source of record for curating the tags file and is not read by the code
+
+**Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`.** This file stores additional studies in packaged schema, before adding curated tags or fallback diseases. The tags CSV and this file together form the reusable overlay. No normal-source rows or complete source files are copied into it.
+
+The overlay is a release input, not a disposable output. Keep it with the tags file and copy it forward between releases. Existing metadata can be curated in this TSV when necessary, preserving its schema and UUIDs and saving as UTF-8 tab-delimited text; rerun packaging to apply the correction. Raw dbGaP API results (`dbgap_study_metadata.json` and `dbgap_sstr.json`) are retained under `data/01_intermediate/iotn/{version}/` and reused when present, including after a failed run. These are whole-file caches: remove the relevant JSON to refresh it or gather studies not covered by it. Only the filtered input and fetched CSV use a temporary `.iotn-dbgap-*` folder, removed automatically on completion or error; API error reports and backups are retained.
+
+Deleting packaged TSVs is safe for rebuilding IOTN from normal inputs plus the retained overlay. Deleting the overlay is not: restore it from the release copy. Reinitializing from scratch can change GEO UUIDs. The application will not guess supplemental origins from already-tagged outputs when the overlay is missing.
+
+Each packaged TSV has a small `.iotn/{packaged_filename_stem}_added.csv` in its output directory recording the accessions actually appended to that file. A header alone means none were appended. Keep it with that release; it is not an INS loader TSV. Packaging refreshes it from fresh source data. A standalone rerun uses it so an additional study stays `added` until a normal source supplies it. If this provenance is missing for already-published supplemental rows (including an older release), repackage the affected source from its normal inputs rather than guessing from the overlay or UUID.
+
+The standalone application publishes `iotn_coverage.csv` (`in_ins`, `added`, or `not_packaged`) and `iotn_changes.csv` under `reports/iotn/{version}/` only after the output updates and applicable checksum and clone steps finish. These describe the latest successful application, not every packaging run. An unresolved gathering attempt writes its `unresolved` rows and reasons under `failed_attempts/` instead of replacing the release reports. Sibling and disease-vocabulary checks are warnings, not automatic corrections.
+
+### Curating the IOTN Tags File
+
+Build `INS_IOTNCatalog_tags_{version}.csv` once per catalog version (save as **CSV UTF-8** from Excel). Everything the code would otherwise have to interpret is decided here:
+
+| Column | Required | What to enter |
+|---|---|---|
+| `dataset_source_repo` | Yes | `dbGaP`, `GEO`, or `SRA` |
+| `dataset_source_id` | Yes | One clean, version-less ID per row: `phs001657` (not `phs001657.v2.p1`), `GSE262030`, `SRP496707`. No spaces or multiple IDs |
+| `related_terms` | Yes | Plain NCI program names, `;`-separated, no URLs, with `IOTN` last (e.g. `ARTNet;DRSN;IOTN`). Each is appended as `NCI Program Name: {program}` (e.g. `NCI Program Name: ARTNet`). Leave blank when the catalog Network is `Other` or blank |
+| `primary_disease` | Yes | GEO/SRA only: the INS `primary_disease` term to use when the record has none. Leave blank for dbGaP |
+| `related_diseases` | Yes | GEO/SRA only: any further INS terms, `;`-separated. Applied only together with `primary_disease` |
+| `assay_method` | Yes | The catalog Data Type (e.g. `WES; RNA-Seq`). Replaces the dbGaP/GEO/SRA `assay_method`. Leave blank to keep the source value |
+| `title`, `notes` | No | For your reference. Ignored by the code |
+
+Rules:
+
+1. **One row per study.** Give each dbGaP, GEO, and SRA ID in a catalog row its own row. A study listed on several catalog rows becomes a single row with the networks combined
+2. **Skip catalog rows with no dbGaP, GEO, or SRA ID.** Their absence from the file is how they are left out
+3. **Write the INS disease terms directly.** Replace the catalog Cancer Types with existing INS `primary_disease` terms (for example `Breast Carcinoma` becomes `Breast Cancer`). Put the best primary disease first. The application reports terms not used as primary diseases in the packaged inputs
+4. **Add both halves of a GEO/SRA pair.** A GEO series and the SRA study that links to it are the same study. List both; the application warns about pairs where only one is listed
+5. **Leave dbGaP diseases blank.** dbGaP studies always keep the diseases dbGaP provides
+
+When the catalog is updated, copy and revise the tags file with the new version in its name. Copy `iotn_overlay.tsv` into the new version's IOTN directory to preserve identities, update `IOTN_CATALOG_VERSION` in `config.py`, then package and apply IOTN. When only tag text changes and all required metadata already exists, packaging alone is sufficient. Do not use already-enriched outputs as replacement normal intermediates.
 
 ## Process CTD^2 Datasets
 
@@ -556,7 +668,7 @@ python modules/package_resources.py
 All final data packaging steps are handled within the `package_output_data.py` module and can be run as an independent process with the command:
 
 ```bash
-python modules/package_output_data.py
+python -m modules.package_output_data
 ```
 
 1. **Load data and scan curated files**
@@ -595,6 +707,7 @@ python modules/package_output_data.py
     - Validates that all list-like columns are separated by semicolons
     - Generates a list of enumerated values for each column specified in `config.py`. These can be used to update the [INS Data Model](https://github.com/CBIIT/ins-model) before loading.
     - Saves all final outputs as TSV files in the `data/02_output` directory. These are ready for INS data loading.
+    - The dbGaP/GEO/SRA writers reapply the retained IOTN-only overlay before saving. This does not change source loading or the other packaging steps; see [IOTN Catalog Workflow](#iotn-catalog-workflow).
 
 6. **Check special characters in final outputs**
     - Scans every packaged TSV and prints a result for each question. Any "yes" is a **FAIL**, except the placeholder count, which is **INFO** only:
@@ -816,11 +929,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     python modules/package_output_data.py
     ```
 
-    - If applicable, place subset CSVs (e.g. `CRDC_subset_{version}.csv`, `GDC_subset_{version}.csv`) in `data/00_input/dbgap/` and generate cloned entries for other repositories:
-
-    ```bash
-    python modules/gather_dbgap_subset_clones.py
-    ```
+    - Place applicable subset CSVs (e.g. `CRDC_subset_{version}.csv`, `GDC_subset_{version}.csv`) in `data/00_input/dbgap/`, then run `gather_dbgap_subset_clones.py` after packaging. The standalone IOTN application also regenerates curated dbGaP clones.
 
 9. **Process CTD^2 Datasets (optional)**
     - This step is only needed when CTD^2 dataset or file metadata changes
@@ -848,6 +957,20 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     ```
 
     - Review Red and Yellow URLs in the console summary or `reports/url_health/urlHealthReport_{date}.csv` and fix them in the source data as needed
+
+12. **Apply IOTN after initial packaging or when studies are missing**
+    - Curate the IOTN tags file as `data/00_input/iotn/INS_IOTNCatalog_tags_{version}.csv` (see [Curating the IOTN Tags File](#curating-the-iotn-tags-file)) and update `IOTN_CATALOG_VERSION` in `config.py`
+    - If the tags file lists dbGaP studies that INS does not have, download an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV that includes them as `data/00_input/iotn/dbgap_additional_studies_{version}.csv`
+    - Package first, apply IOTN, then package again so normal character QA checks the enriched dbGaP, GEO, and SRA outputs:
+
+    ```bash
+    python -m modules.package_output_data
+    python -m modules.apply_iotn_catalog_tags
+    python -m modules.package_output_data
+    ```
+
+    - Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`. Subsequent packaging preserves IOTN offline. Run the application again if packaging warns about newly missing IOTN metadata, or after a dbGaP refresh to regenerate clones.
+    - Review coverage and field changes in `reports/iotn/{version}/`. For character findings, use the normal packaging reports in `reports/special_characters/`. The optional `build_validation_file.py` workbook covers programs, projects, grants, and publications, not dataset coverage.
 
 ## Testing
 

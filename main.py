@@ -90,6 +90,10 @@ def main():
     # Final packaging steps to store output files as TSVs
     package_output_data()
 
+    # OPTIONAL STEP: IOTN CATALOG TAGS
+    # Run modules.apply_iotn_catalog_tags after packaging to gather missing IOTN studies.
+    # Later packaging preserves enrichment using the saved IOTN-only overlay.
+
     # STEP 10: VALIDATE
     # Create report for QA testing of data within site UI
     build_validation_file()
