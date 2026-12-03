@@ -65,6 +65,7 @@ The workflow is supported by additional, independent steps run as needed:
 
 - [Process CTD^2 Datasets](#process-ctd2-datasets)
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
+- [Gather TCIA Datasets](#gather-tcia-datasets)
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
 - [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
@@ -362,6 +363,54 @@ python modules/gather_cedcd_data.py
 
 5. **Save intermediate output**
     - Saves the processed cohort data as `cedcd_datasets.csv` in the intermediate data directory for downstream use and final packaging.
+
+## Gather TCIA Datasets
+
+TCIA is a standalone, dataset-level source, independent of Qualtrics. Each visible
+[Dataset Explorer](https://www.cancerimagingarchive.net/dataset-explorer/) Collection
+or Analysis Result is one INS `dataset` with `dataset_source_repo = TCIA`. No image,
+file-level, or participant records are downloaded. The 2026-12-03 snapshot contains
+239 Collections and 54 Analysis Results; future releases use the totals the API
+reports rather than a hard-coded count.
+
+From the repository root, with the project requirements installed:
+
+```bash
+python -m modules.gather_tcia_data
+python -m modules.package_output_data
+```
+
+The gatherer reads [TCIA's WordPress API](https://cancerimagingarchive.net/api/v2/collections/?page=1&per_page=1&v=1)
+(`collections/` and `analysis-results/`, `v=1` for full text) and enriches each DOI
+from [DataCite](https://api.datacite.org/). Neither requires a key. For sites with
+an institutional HTTPS proxy, set `REQUESTS_CA_BUNDLE` to an approved PEM CA bundle
+if needed; do not disable certificate verification.
+
+Set `TCIA_VERSION` in `config.py` to a **new snapshot date** to refresh the APIs.
+The source records and the DataCite fields used are cached in
+`data/01_intermediate/tcia/<version>/`; a rerun with complete caches works offline.
+Incomplete catalogs, missing/duplicate DOIs (including case variants), or failed
+requests stop the gather rather than publish a partial CSV. For an HTTP failure see
+`reports/tcia/<version>/api_errors.csv`; rerun to retry missing DataCite lookups.
+The intermediate `tcia_datasets.csv` is picked up by the normal packaging step,
+which also processes other sources with intermediates. The load file is
+`data/02_output/tcia/<version>/tcia_datasets.tsv`.
+
+| INS field(s) | TCIA mapping |
+|---|---|
+| `dataset_source_id`, `dataset_uuid` | DOI as published; dbGaP's deterministic UUID5 namespace with name `TCIA\|\|<DOI>`. |
+| `study_type`, `dataset_source_url`, `study_links` | `Collection` or `Analysis Result`; TCIA landing page; DOI resolver link, respectively. |
+| `dataset_title`, `description` | Full title and formatted summary (abstract if summary is empty). Keep text, lists, tables and links; resolve relative links against TCIA. |
+| `PI_name`, `release_date` | First and last DataCite creators (one name if the same) and DOI registration date (`YYYY-MM-DD`). |
+| `primary_disease`, `related_diseases` | One reported cancer type, `Multiple Cancer Types` for several, or `Not Reported` for absent/not applicable; retain the full source list in `related_diseases`. |
+| `assay_method`, `limitations_for_reuse` | Union of top-level and per-download data types (includes non-imaging types); distinct sorted download license labels. |
+| `related_terms` | Explicit TCIA species, cancer locations and program name, deduplicated; `Not Reported` if none. |
+| `participant_count`, `funding_source` | TCIA subjects; award numbers from the funding table and recognizable grant IDs in acknowledgements. |
+
+`GPA`, `dataset_doc`, `dataset_pmid`, `related_genes` and `sample_count` are left
+blank. To review a load, filter **Datasets & Cohorts → Data Resource → TCIA** in
+INS, compare the count to the snapshot, and spot-check a Collection and an Analysis
+Result on both the preview card and detail page.
 
 ## Gather dbGaP Datasets
 

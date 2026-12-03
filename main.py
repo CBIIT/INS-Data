@@ -86,6 +86,9 @@ def main():
     # OPTIONAL STEP: DBGAP DATASETS
     # If needed, update/run/curate `modules/gather_dbgap_data.py` independently
 
+    # OPTIONAL STEP: TCIA DATASETS
+    # Refresh the TCIA catalog independently with python -m modules.gather_tcia_data.
+
     # STEP 9: PACKAGE
     # Final packaging steps to store output files as TSVs
     package_output_data()

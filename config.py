@@ -26,6 +26,9 @@ DBGAP_PREVIOUS_VERSION = "2026-03-09"
 # Version of CEDCD cohort metadata CSV
 CEDCD_VERSION = "2025-04-24"        # <-- CHANGE VERSION HERE
 
+# Date of the TCIA / DataCite API snapshot
+TCIA_VERSION = "2026-12-03"         # <-- CHANGE VERSION HERE
+
 # Version of CTD^2 datasets. Not expected to change
 CTD2_VERSION = "2025-12-01"
 
@@ -495,6 +498,21 @@ COLUMN_CONFIGS = {
         'list_like_cols': ['dataset_pmid', 'funding_source',],
         'html_tag_cols': None
     },
+    'tcia_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {col: col for col in (
+            'type', 'dataset_uuid', 'dataset_source_repo', 'dataset_title',
+            'description', 'dataset_source_id', 'dataset_source_url', 'PI_name',
+            'GPA', 'dataset_doc', 'dataset_pmid', 'funding_source', 'release_date',
+            'limitations_for_reuse', 'assay_method', 'study_type', 'primary_disease',
+            'participant_count', 'sample_count', 'study_links', 'related_genes',
+            'related_diseases', 'related_terms',
+        )},
+        'list_like_cols': ['PI_name', 'funding_source', 'limitations_for_reuse',
+                           'assay_method', 'related_diseases', 'related_terms'],
+        'int_cols': ['participant_count', 'sample_count'],
+    },
     'cedcd_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -856,6 +874,12 @@ CEDCD_INTERMED_CSV = CEDCD_INTERMED_DIR + "cedcd_datasets.csv"
 CEDCD_OUTPUT_DIR = OUTPUT_DIR + "cedcd/" + CEDCD_VERSION + "/"
 CEDCD_OUTPUT_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets.tsv"
 
+# TCIA is gathered independently of the Qualtrics workflow.
+TCIA_INTERMED_DIR = INTERMED_DIR + "tcia/" + TCIA_VERSION + "/"
+TCIA_INTERMED_CSV = TCIA_INTERMED_DIR + "tcia_datasets.csv"
+TCIA_OUTPUT_PATH = OUTPUT_DIR + "tcia/" + TCIA_VERSION + "/tcia_datasets.tsv"
+TCIA_API_ERRORS = "reports/tcia/" + TCIA_VERSION + "/api_errors.csv"
+
 
 # CTD^2
 
@@ -937,6 +961,7 @@ URL_HEALTH_TARGETS = {
     # NCCR_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DCTD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CEDCD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # TCIA_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CTD2_DATASET_OUTPUT_PATH: ['study_links'],
     # RESOURCES_OUTPUT_PATH: ['resource_source_url'],
     # URLs within files with many redundant, templated URLs are omitted by default

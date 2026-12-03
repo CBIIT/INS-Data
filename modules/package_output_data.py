@@ -26,6 +26,7 @@ DATASET_TYPES = {'dbgap_dataset',
                  'geo_dataset',
                  'sra_dataset',
                  'cedcd_dataset',
+                 'tcia_dataset',
                  'ctd2_dataset',
                  'dceg_dataset',
                  'nccr_dataset',
@@ -965,6 +966,15 @@ def package_cedcd_datasets(df_cedcd_datasets, column_configs):
 
 
 
+def package_tcia_datasets(df_tcia_datasets, column_configs):
+    """Write the gathered TCIA catalog as INS dataset nodes."""
+    df = standardize_data(df_tcia_datasets, column_configs, 'tcia_dataset')
+    os.makedirs(os.path.dirname(config.TCIA_OUTPUT_PATH), exist_ok=True)
+    df.to_csv(config.TCIA_OUTPUT_PATH, sep='\t', index=False, encoding='utf-8')
+    print(f"Packaged {len(df)} TCIA datasets: {config.TCIA_OUTPUT_PATH}")
+    return df
+
+
 def package_dceg_datasets(df_dceg_datasets, column_configs):
     """Package DCEG Cohorts as datasets for INS loading.
 
@@ -1680,6 +1690,10 @@ def package_output_data():
                                                     sra_curated)
     if cedcd_datasets_exist:
         df_cedcd_datasets_out = package_cedcd_datasets(df_cedcd_datasets, column_configs)
+    tcia_datasets_exist = os.path.exists(config.TCIA_INTERMED_CSV)
+    if tcia_datasets_exist:
+        package_tcia_datasets(pd.read_csv(config.TCIA_INTERMED_CSV),
+                              column_configs)
     if dceg_datasets_exist:
         df_dceg_datasets_out = package_dceg_datasets(df_dceg_datasets, column_configs)
     if nccr_datasets_exist:
@@ -1715,6 +1729,7 @@ def package_output_data():
          config.SRA_OUTPUT_CURATED_CLEANED if sra_curated
          else config.SRA_OUTPUT_PATH),
         (cedcd_datasets_exist, 'cedcd_dataset', config.CEDCD_OUTPUT_PATH),
+        (tcia_datasets_exist, 'tcia_dataset', config.TCIA_OUTPUT_PATH),
         (dceg_datasets_exist, 'dceg_dataset', config.DCEG_OUTPUT_PATH),
         (nccr_datasets_exist, 'nccr_dataset', config.NCCR_OUTPUT_PATH),
         (dctd_datasets_exist, 'dctd_dataset', config.DCTD_OUTPUT_PATH),
