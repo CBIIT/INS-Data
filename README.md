@@ -58,8 +58,9 @@ The INS Data Gathering workflow consists of the following steps designed to run 
 5. [Gather GEO Datasets](#gather-geo-datasets)
 6. [Gather SRA Datasets](#gather-sra-datasets)
 7. [Process CEDCD Cohorts](#gather-cedcd-datasets)
-8. [Package Data](#package-data)
-9. [Validate Data](#validate-data)
+8. [Gather Dryad Datasets](#gather-dryad-datasets)
+9. [Package Data](#package-data)
+10. [Validate Data](#validate-data)
 
 The workflow is supported by additional, independent steps run as needed:
 
@@ -362,6 +363,39 @@ python modules/gather_cedcd_data.py
 
 5. **Save intermediate output**
     - Saves the processed cohort data as `cedcd_datasets.csv` in the intermediate data directory for downstream use and final packaging.
+
+## Gather Dryad Datasets
+
+**This step gathers dataset metadata from [Dryad](https://datadryad.org/), a repository for research data, using the [Dryad API](https://datadryad.org/api/v2/docs/). It takes no input files. The search is fixed in `config.py` to datasets affiliated with the National Institutes of Health (ROR `https://ror.org/01cwqze88`) that match the search term `Cancer`.**
+
+### Dryad Dataset Workflow
+
+All Dryad dataset processing is handled within the `gather_dryad_data.py` module and can be run as an independent process with the command:
+
+```bash
+python modules/gather_dryad_data.py
+```
+
+1. **Search the Dryad API**
+    - Pages through the [search endpoint](https://datadryad.org/api/v2/search?org=https%3A%2F%2Fror.org%2F01cwqze88&q=Cancer) (`DRYAD_ORG_ROR` and `DRYAD_SEARCH_TERM` in `config.py`), retrying on rate limiting and server errors.
+    - Saves the raw API results as `dryad_search_results.json` in the versioned intermediate directory (`data/01_intermediate/dryad/{DRYAD_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `DRYAD_VERSION` in `config.py` to gather a fresh copy.
+
+2. **Map primary article DOIs to PMIDs**
+    - Dryad does not provide PMIDs. The DOI of each related `primary_article` is searched in PubMed with NCBI E-utilities, and a PMID is kept only when the DOI matches exactly one PubMed record.
+    - Saves the lookups as `dryad_pmid_mapping.csv` so later runs search only new DOIs. Using an NCBI API key in `.env` speeds this up (see [How to Use this Repository](#how-to-use-this-repository)).
+
+3. **Link to NCI funding and DOCs**
+    - Extracts NCI core project IDs from the free-text funder award numbers (e.g. `5R01CA237037-05` becomes `R01CA237037`) and uses them as `funding_source`. Awards with CA institute codes are kept whichever funder was entered; awards that cannot be parsed are left in the `funders_raw` column of the intermediate file.
+    - Links core projects to INS projects, programs, and NCI Divisions, Offices, and Centers (DOCs) to fill `dataset_doc` when the project and program intermediates exist. Datasets without a match stay blank, since many awards are not in the INS projects.
+    - All search results are kept by default. Set `DRYAD_NCI_FUNDED_ONLY = True` in `config.py` to keep only datasets with an NCI funder or CA award number.
+
+4. **Map to the INS dataset data model**
+    - Adds standardized columns like UUIDs (deterministic UUID5 of the DOI), URLs, type, and repository name.
+    - Maps Dryad fields: `title` to `dataset_title`, `abstract` to `description`, all authors to `PI_name`, `publicationDate` to `release_date`, keywords to `related_terms`, and related works to `study_links`. Dryad does not provide fields like `study_type`, `participant_count`, `assay_method`, or `limitations_for_reuse`, so these are left blank. `primary_disease` is set to `Not Reported`.
+
+5. **Save intermediate output**
+    - Saves the processed data as `dryad_datasets.csv` in the intermediate data directory. Extra troubleshooting columns (e.g. `funders_raw`, `nci_funded`) are removed during packaging.
+    - Final packaging writes `dryad_datasets.tsv` to `data/02_output/dryad/{DRYAD_VERSION}/`.
 
 ## Gather dbGaP Datasets
 
@@ -899,6 +933,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
         python modules/gather_geo_data.py
         python modules/gather_sra_data.py
         python modules/gather_cedcd_data.py
+        python modules/gather_dryad_data.py
         python modules/package_output_data.py
         python modules/build_validation_file.py
         ```
@@ -992,7 +1027,7 @@ pytest tests/test_gather_project_data.py -v
 
 ### Live API Smoke Tests
 
-Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
+Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA, Dryad) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
 
 To run only the live API tests:
 
