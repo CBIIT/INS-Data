@@ -381,33 +381,40 @@ python -m modules.package_output_data
 ```
 
 The gatherer reads [TCIA's WordPress API](https://cancerimagingarchive.net/api/v2/collections/?page=1&per_page=1&v=1)
-(`collections/` and `analysis-results/`, `v=1` for full text) and enriches each DOI
-from [DataCite](https://api.datacite.org/). Neither requires a key. For sites with
-an institutional HTTPS proxy, set `REQUESTS_CA_BUNDLE` to an approved PEM CA bundle
-if needed; do not disable certificate verification.
+(`collections/` and `analysis-results/`, `v=1` for full text), enriches each DOI
+from [DataCite](https://api.datacite.org/), and looks up PMIDs for cited
+publications with [NCBI E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25501/).
+None requires a key; `NCBI_EMAIL` and `NCBI_API_KEY` from `.env` are used if set,
+which raises NCBI's rate limit from 3 to 10 requests per second.
 
 Set `TCIA_VERSION` in `config.py` to a **new snapshot date** to refresh the APIs.
-The source records and the DataCite fields used are cached in
-`data/01_intermediate/tcia/<version>/`; a rerun with complete caches works offline.
-Incomplete catalogs, missing/duplicate DOIs (including case variants), or failed
-requests stop the gather rather than publish a partial CSV. For an HTTP failure see
-`reports/tcia/<version>/api_errors.csv`; rerun to retry missing DataCite lookups.
+The source records, the DataCite fields used and the PubMed lookups
+(`tcia_pubmed.json`) are cached in `data/01_intermediate/tcia/<version>/`; a rerun
+with complete caches works offline.
+Incomplete catalogs, missing/duplicate DOIs (including case variants), failed
+requests, or a TCIA data type not listed in `ASSAY_METHODS` or `NON_ASSAY_TYPES`
+(in `modules/gather_tcia_data.py`) stop the gather rather than publish a partial
+CSV. Classify a new data type in one of those lists and rerun. For an HTTP failure see
+`reports/tcia/<version>/api_errors.csv` rerun to retry
+missing DataCite and PubMed lookups.
 The intermediate `tcia_datasets.csv` is picked up by the normal packaging step,
 which also processes other sources with intermediates. The load file is
 `data/02_output/tcia/<version>/tcia_datasets.tsv`.
 
 | INS field(s) | TCIA mapping |
 |---|---|
-| `dataset_source_id`, `dataset_uuid` | DOI as published; dbGaP's deterministic UUID5 namespace with name `TCIA\|\|<DOI>`. |
+| `dataset_source_id`, `dataset_uuid` | DOI as published; dbGaP's deterministic UUID5 namespace with name `TCIA\|\|<lowercase DOI>`, so a change in DOI letter case keeps the UUID. |
 | `study_type`, `dataset_source_url`, `study_links` | `Collection` or `Analysis Result`; TCIA landing page; DOI resolver link, respectively. |
 | `dataset_title`, `description` | Full title and formatted summary (abstract if summary is empty). Keep text, lists, tables and links; resolve relative links against TCIA. |
 | `PI_name`, `release_date` | First and last DataCite creators (one name if the same) and DOI registration date (`YYYY-MM-DD`). |
-| `primary_disease`, `related_diseases` | One reported cancer type, `Multiple Cancer Types` for several, or `Not Reported` for absent/not applicable; retain the full source list in `related_diseases`. |
-| `assay_method`, `limitations_for_reuse` | Union of top-level and per-download data types (includes non-imaging types); distinct sorted download license labels. |
+| `primary_disease`, `related_diseases` | The one reported disease, or `Multiple Cancer Types` if several. `Non-Cancer`, `Metastatic disease`, `Various` and `Not Applicable` qualify rather than name a disease and are not counted; if only those are reported, the first (other than `Not Applicable`) is used, or `Not Reported` if none. The full source list is kept in `related_diseases`. |
+| `assay_method` | Union of top-level and per-download data types that describe acquisition, with readable names (e.g. `MR` → `Magnetic Resonance Imaging (MRI)`, `Whole Slide Image` → `Whole Slide Imaging`; see `ASSAY_METHODS`). Clinical, documentation, annotation and derived types (e.g. `Demographic`, `Other`, `RTSTRUCT`, `Segmentation`, `Measurement`) are omitted, so some Analysis Results have none. |
+| `limitations_for_reuse` | Distinct sorted download license labels. |
+| `dataset_pmid` | PMIDs of TCIA "Publication Citation" entries: direct PubMed links, plus each cited DOI's PMID when PubMed returns exactly one article whose record lists that DOI. |
 | `related_terms` | Explicit TCIA species, cancer locations and program name, deduplicated; `Not Reported` if none. |
-| `participant_count`, `funding_source` | TCIA subjects; award numbers from the funding table and recognizable grant IDs in acknowledgements. |
+| `participant_count`, `funding_source` | TCIA subjects; award numbers from the funding table and recognizable grant IDs in acknowledgements. NIH awards are reduced to the core project number (e.g. `2P50CA098131-17`, `P50 CA98131` → `P50CA098131`) and deduplicated; other IDs are kept as written. |
 
-`GPA`, `dataset_doc`, `dataset_pmid`, `related_genes` and `sample_count` are left
+`GPA`, `dataset_doc`, `related_genes` and `sample_count` are left
 blank. To review a load, filter **Datasets & Cohorts → Data Resource → TCIA** in
 INS, compare the count to the snapshot, and spot-check a Collection and an Analysis
 Result on both the preview card and detail page.

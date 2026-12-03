@@ -32,7 +32,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     collection = catalog_record('collection_', '10.1234/One')
     collection.update({
-        'cancer_types': ['Disease A', 'Disease B'], 'species': ['Human'],
+        'cancer_types': ['Disease A', 'Metastatic disease'], 'species': ['Human'],
         'cancer_locations': ['Lung', False], 'program': {'program_name': 'TCGA'},
         'data_types': ['MR'],
         'collection_downloads': [
@@ -40,25 +40,42 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
             {'data type': ['Other'], 'license': {'label': 'CC BY 4.0'}},
         ],
         'collection_funding': '<table><tr><th>awardNumber</th>'
-                              '<td>2021-REH-41</td></tr></table>',
-        'collection_acknowledgements': '<p>Supported by NIH R01CA166119.</p>',
+                              '<td>2021-REH-41</td><td>P30 CA68485</td></tr></table>',
+        'collection_acknowledgements': '<p>Supported by NIH R01CA166119 and '
+                                       'P30CA068485-45.</p>',
+        'citations': [
+            {'type': 'Publication Citation', 'doi': 'https://doi.org/10.5555/Paper',
+             'html': ''},
+            {'type': 'Publication Citation', 'doi': '',
+             'html': '<a href="https://pubmed.ncbi.nlm.nih.gov/333/">PubMed</a> '
+                     '<a href="https://doi.org/10.5555/near-miss">doi</a>'},
+            {'type': 'TCIA Citation', 'doi': '10.5555/tcia', 'html': ''},
+        ],
     })
     second = catalog_record('collection_', '10.1234/Two')
     second['cancer_types'] = ['Not Applicable']
     result = catalog_record('result_', '10.1234/Three')
     result.update({'result_summary': '<p>Preferred summary.</p><iframe></iframe>',
-                   'subjects': 0, 'cancer_types': [False],
+                   'subjects': 0, 'cancer_types': ['Disease B', 'Disease C', 'Non-Cancer'],
                    'result_downloads': [{'data type': ['Measurement']}]})
     catalog_pages = iter([page(1, 2, 2, [collection]), page(2, 2, 2, [second]),
                           page(1, 1, 1, [result])])
     creators = [{'givenName': 'First', 'familyName': 'Author'},
                 {'name': 'Middle Author'}, {'name': 'Last Author'}]
+    # PubMed finds one article per DOI, but only 111 lists the searched DOI.
+    pubmed_hits = {'10.5555/paper[doi]': ['111'], '10.5555/near-miss[doi]': ['222']}
 
     def api(session, url, **params):
         if url.startswith(tcia.TCIA_API):
             payload = next(catalog_pages)
             assert params == {'page': payload['page'], 'per_page': 100, 'v': 1}
             return payload
+        if url.endswith('esearch.fcgi'):
+            return {'esearchresult': {'idlist': pubmed_hits[params['term']]}}
+        if url.endswith('esummary.fcgi'):
+            return {'result': {'uids': ['111', '222'],
+                               '111': {'articleids': [{'idtype': 'doi', 'value': '10.5555/PAPER'}]},
+                               '222': {'articleids': [{'idtype': 'doi', 'value': '10.5555/other'}]}}}
         doi = requests.utils.unquote(url.removeprefix(tcia.DATACITE_API + '/'))
         return {'data': {'attributes': {
             'doi': doi.lower(), 'creators': creators if doi.endswith('One') else creators[:1],
@@ -66,6 +83,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
         }}}
 
     monkeypatch.setattr(tcia, 'get_json', api)
+    monkeypatch.setattr(tcia.time, 'sleep', lambda _: None)
     tcia.gather_tcia_data()
     monkeypatch.setattr(tcia, 'get_json', Mock(side_effect=AssertionError('unexpected fetch')))
     tcia.gather_tcia_data()
@@ -78,22 +96,25 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     assert set(df.dataset_source_repo) == {'TCIA'}
     first, single, analysis = df.to_dict('records')
     assert first['dataset_uuid'] == str(uuid5(
-        UUID('12345678-1234-5678-1234-567812345678'), 'TCIA||10.1234/One'))
+        UUID('12345678-1234-5678-1234-567812345678'), 'TCIA||10.1234/one'))
+    assert first['dataset_source_id'] == '10.1234/One'
     assert first['study_links'] == 'https://doi.org/10.1234/One'
     assert first['study_type'] == 'Collection'
     assert first['related_terms'] == 'Human;Lung;TCGA'
     assert first['PI_name'] == 'First Author;Last Author'
     assert single['PI_name'] == 'First Author'
-    assert first['funding_source'] == '2021-REH-41;R01CA166119'
+    assert first['funding_source'] == '2021-REH-41;P30CA068485;R01CA166119'
+    assert first['dataset_pmid'] == '333;111'
     assert first['release_date'] == '2016-01-24'
     assert first['limitations_for_reuse'] == 'CC BY 4.0;Restricted'
-    assert first['assay_method'] == 'MR;Demographic;Other'
-    assert first['primary_disease'] == 'Multiple Cancer Types'
-    assert first['related_diseases'] == 'Disease A;Disease B'
+    assert first['assay_method'] == 'Magnetic Resonance Imaging (MRI)'
+    assert first['primary_disease'] == 'Disease A'
+    assert first['related_diseases'] == 'Disease A;Metastatic disease'
     assert 'https://www.cancerimagingarchive.net/methods' in first['description']
-    assert single['primary_disease'] == analysis['primary_disease'] == 'Not Reported'
+    assert single['primary_disease'] == 'Not Reported'
+    assert analysis['primary_disease'] == 'Multiple Cancer Types'
     assert analysis['study_type'] == 'Analysis Result'
-    assert analysis['assay_method'] == 'Measurement'
+    assert analysis['assay_method'] == ''
     assert analysis['description'] == '<p>Preferred summary.</p>'
     assert analysis['participant_count'] == '0'
     assert analysis['related_terms'] == 'Not Reported'
@@ -106,6 +127,21 @@ def test_incomplete_catalog_not_cached(tmp_path):
         with pytest.raises(ValueError, match='Incomplete TCIA'):
             tcia.load_catalog(Mock(), tmp_path, 'collections')
     assert not list(tmp_path.iterdir())
+
+
+def test_unclassified_data_type_stops_mapping():
+    with pytest.raises(ValueError, match="Unclassified TCIA data type 'Holography'"):
+        tcia.assay_methods({'data_types': ['CT']}, [{'data type': ['Holography']}])
+
+
+def test_api_error_report_redacts_api_key(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    session = Mock()
+    session.get.side_effect = requests.HTTPError(
+        '429 Client Error for url: https://example.org/?term=x&api_key=SECRET')
+    with pytest.raises(RuntimeError):
+        tcia.get_json(session, 'https://example.org/', term='x', api_key='SECRET')
+    assert 'SECRET' not in Path(config.TCIA_API_ERRORS).read_text()
 
 
 @pytest.mark.parametrize('bad_doi', ['', '10.1234/test'])

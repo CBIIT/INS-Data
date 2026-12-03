@@ -509,8 +509,9 @@ COLUMN_CONFIGS = {
             'participant_count', 'sample_count', 'study_links', 'related_genes',
             'related_diseases', 'related_terms',
         )},
-        'list_like_cols': ['PI_name', 'funding_source', 'limitations_for_reuse',
-                           'assay_method', 'related_diseases', 'related_terms'],
+        'list_like_cols': ['PI_name', 'dataset_pmid', 'funding_source',
+                           'limitations_for_reuse', 'assay_method',
+                           'related_diseases', 'related_terms'],
         'int_cols': ['participant_count', 'sample_count'],
     },
     'cedcd_dataset': {
