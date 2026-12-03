@@ -343,6 +343,52 @@ class TestGatherDryadData:
         # DOC mapping skipped gracefully when project/program files are missing
         assert (saved["dataset_doc"] == "").all()
 
+    def test_maps_docs_from_csvs_in_dataset_order(self, dryad_config,
+                                                 dryad_record):
+        """Map shared programs and DOCs without shifting unmatched dataset rows."""
+        pd.DataFrame({
+            "project_id": ["P50CA254865", "R01CA237037", "R01CA237037"],
+            "program.program_id": ["gamma", "beta", "alpha"],
+        }).to_csv(dryad_config["PROJECTS_INTERMED_PATH"], index=False)
+        pd.DataFrame({
+            "program_id": ["beta", "gamma", "alpha"],
+            "doc": ["DCTD;DCP", "CCR", "DCB;DCTD"],
+        }).to_csv(dryad_config["PROGRAMS_INTERMED_PATH"], index=False)
+
+        records = [
+            {
+                **dryad_record,
+                "identifier": identifier,
+                "funders": [{"organization": "National Cancer Institute",
+                             "awardNumber": award}],
+            }
+            for identifier, award in [
+                ("doi:10.5061/dryad.abc123", "5R01CA237037-05"),
+                ("doi:10.5061/dryad.unmatched", "R01CA999999"),
+                ("doi:10.5061/dryad.mapped", "P50CA254865"),
+            ]
+        ]
+        with open(dryad_config["DRYAD_RAW_JSON_PATH"], "w", encoding="utf-8") as f:
+            json.dump(records, f)
+
+        with patch("modules.gather_dryad_data.get_dryad_search_records",
+                   side_effect=AssertionError("Unexpected Dryad API request")), \
+             patch("modules.gather_dryad_data.get_pmids_for_dois",
+                   return_value={}):
+            df = gather_dryad_data()
+
+        columns = ["dataset_source_id", "program_id", "dataset_doc"]
+        expected = [
+            ["10.5061/dryad.abc123", "alpha;beta", "DCB;DCP;DCTD"],
+            ["10.5061/dryad.unmatched", "", ""],
+            ["10.5061/dryad.mapped", "gamma", "CCR"],
+        ]
+        assert df[columns].values.tolist() == expected
+
+        saved = pd.read_csv(dryad_config["DRYAD_INTERMED_CSV"], dtype=str,
+                            keep_default_na=False)
+        assert saved[columns].values.tolist() == expected
+
     def test_nci_funded_only_filter(self, dryad_config, dryad_record,
                                     other_funder_record):
         with open(dryad_config["DRYAD_RAW_JSON_PATH"], "w", encoding="utf-8") as f:
