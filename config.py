@@ -26,6 +26,10 @@ DBGAP_PREVIOUS_VERSION = "2026-03-09"
 # Version of CEDCD cohort metadata CSV
 CEDCD_VERSION = "2025-04-24"        # <-- CHANGE VERSION HERE
 
+# Version of Dryad API search results (date gathered). Raw results are reused
+# for the same version. Set a new date to gather fresh results from the API
+DRYAD_VERSION = "2026-12-03"        # <-- CHANGE VERSION HERE
+
 # Version of CTD^2 datasets. Not expected to change
 CTD2_VERSION = "2025-12-01"
 
@@ -495,6 +499,39 @@ COLUMN_CONFIGS = {
         'list_like_cols': ['dataset_pmid', 'funding_source',],
         'html_tag_cols': None
     },
+    'dryad_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'PI_name': 'PI_name',
+            'GPA': 'GPA',
+            'dataset_doc': 'dataset_doc',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'limitations_for_reuse': 'limitations_for_reuse',
+            'assay_method': 'assay_method',
+            'study_type': 'study_type',
+            'primary_disease': 'primary_disease',
+            'participant_count': 'participant_count',
+            'sample_count': 'sample_count',
+            'study_links': 'study_links',
+            'related_genes': 'related_genes',
+            'related_diseases': 'related_diseases',
+            'related_terms': 'related_terms',
+        },
+        'list_like_cols': ['PI_name', 'dataset_doc', 'dataset_pmid',
+                           'funding_source', 'study_links', 'related_terms'],
+        # Titles can contain <em> tags. Abstracts keep HTML like dbGaP
+        'html_tag_cols': ['dataset_title'],
+    },
     'cedcd_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -857,6 +894,36 @@ CEDCD_OUTPUT_DIR = OUTPUT_DIR + "cedcd/" + CEDCD_VERSION + "/"
 CEDCD_OUTPUT_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets.tsv"
 
 
+# DRYAD
+
+# Dryad API search. No input file is needed; the search is fully defined here
+DRYAD_API_URL = "https://datadryad.org/api/v2/search"
+DRYAD_ORG_ROR = "https://ror.org/01cwqze88"     # National Institutes of Health
+DRYAD_SEARCH_TERM = "Cancer"
+DRYAD_PER_PAGE = 100                            # Maximum page size allowed by the API
+
+# The org filter matches datasets funded by any NIH institute. Set True to keep
+# only datasets with a National Cancer Institute funder (ROR or name match) or
+# an NCI award number
+DRYAD_NCI_FUNDED_ONLY = False
+DRYAD_NCI_ROR = "https://ror.org/040gcmg81"     # National Cancer Institute
+
+# Descriptive User-Agent sent with every Dryad request
+DRYAD_USER_AGENT = ("INS-Data/2.x "
+                    "(Cancer dataset gathering for NIH/NCI; "
+                    "+https://github.com/CBIIT/INS-Data)")
+
+# Dryad intermediates
+DRYAD_INTERMED_DIR = INTERMED_DIR + "dryad/" + DRYAD_VERSION + "/"
+DRYAD_RAW_JSON_PATH = DRYAD_INTERMED_DIR + "dryad_search_results.json"
+DRYAD_PMID_MAPPING_PATH = DRYAD_INTERMED_DIR + "dryad_pmid_mapping.csv"
+DRYAD_INTERMED_CSV = DRYAD_INTERMED_DIR + "dryad_datasets.csv"
+
+# Dryad outputs
+DRYAD_OUTPUT_DIR = OUTPUT_DIR + "dryad/" + DRYAD_VERSION + "/"
+DRYAD_OUTPUT_PATH = DRYAD_OUTPUT_DIR + "dryad_datasets.tsv"
+
+
 # CTD^2
 
 # CTD^2 inputs
@@ -937,6 +1004,7 @@ URL_HEALTH_TARGETS = {
     # NCCR_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DCTD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CEDCD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # DRYAD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CTD2_DATASET_OUTPUT_PATH: ['study_links'],
     # RESOURCES_OUTPUT_PATH: ['resource_source_url'],
     # URLs within files with many redundant, templated URLs are omitted by default

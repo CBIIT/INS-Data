@@ -26,6 +26,7 @@ DATASET_TYPES = {'dbgap_dataset',
                  'geo_dataset',
                  'sra_dataset',
                  'cedcd_dataset',
+                 'dryad_dataset',
                  'ctd2_dataset',
                  'dceg_dataset',
                  'nccr_dataset',
@@ -965,6 +966,27 @@ def package_cedcd_datasets(df_cedcd_datasets, column_configs):
 
 
 
+def package_dryad_datasets(df_dryad_datasets, column_configs):
+    """Package Dryad Datasets data for INS loading."""
+
+    print(f"---\nFinalizing TSV for Dryad Datasets data...") 
+
+    # Standardize and validate data
+    df_dryad_datasets_output = standardize_data(df_dryad_datasets, column_configs, 
+                                        datatype='dryad_dataset')
+
+    # Export as TSV
+    output_filepath = config.DRYAD_OUTPUT_PATH
+    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
+    df_dryad_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
+                                    encoding='utf-8')
+
+    print(f"Done! Final Dryad Datasets data saved as {output_filepath}.")
+
+    return df_dryad_datasets_output
+
+
+
 def package_dceg_datasets(df_dceg_datasets, column_configs):
     """Package DCEG Cohorts as datasets for INS loading.
 
@@ -1568,6 +1590,16 @@ def package_output_data():
         cedcd_datasets_exist = False
         print(f"No CEDCD Datasets file found.")
 
+    # Load Dryad datasets data
+    if os.path.exists(config.DRYAD_INTERMED_CSV):
+        dryad_datasets_exist = True
+        df_dryad_datasets = pd.read_csv(config.DRYAD_INTERMED_CSV,
+                                        dtype={'dataset_pmid':str})
+        print(f"Loaded Dryad Datasets file from {config.DRYAD_INTERMED_CSV}")
+    else: 
+        dryad_datasets_exist = False
+        print(f"No Dryad Datasets file found.")
+
     # Load DCEG Cohorts curated data
     if os.path.exists(config.DCEG_CURATED_INTERMED_PATH):
         dceg_datasets_exist = True
@@ -1680,6 +1712,8 @@ def package_output_data():
                                                     sra_curated)
     if cedcd_datasets_exist:
         df_cedcd_datasets_out = package_cedcd_datasets(df_cedcd_datasets, column_configs)
+    if dryad_datasets_exist:
+        df_dryad_datasets_out = package_dryad_datasets(df_dryad_datasets, column_configs)
     if dceg_datasets_exist:
         df_dceg_datasets_out = package_dceg_datasets(df_dceg_datasets, column_configs)
     if nccr_datasets_exist:
@@ -1715,6 +1749,7 @@ def package_output_data():
          config.SRA_OUTPUT_CURATED_CLEANED if sra_curated
          else config.SRA_OUTPUT_PATH),
         (cedcd_datasets_exist, 'cedcd_dataset', config.CEDCD_OUTPUT_PATH),
+        (dryad_datasets_exist, 'dryad_dataset', config.DRYAD_OUTPUT_PATH),
         (dceg_datasets_exist, 'dceg_dataset', config.DCEG_OUTPUT_PATH),
         (nccr_datasets_exist, 'nccr_dataset', config.NCCR_OUTPUT_PATH),
         (dctd_datasets_exist, 'dctd_dataset', config.DCTD_OUTPUT_PATH),
