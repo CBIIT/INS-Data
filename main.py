@@ -39,6 +39,7 @@ from modules.gather_publication_data import gather_publication_data
 from modules.gather_geo_data import gather_geo_data
 from modules.gather_sra_data import gather_sra_data
 from modules.gather_cedcd_data import gather_cedcd_data
+from modules.gather_dryad_data import gather_dryad_data
 from modules.gather_ctd2_data import gather_ctd2_data
 from modules.package_output_data import package_output_data
 from modules.build_validation_file import build_validation_file
@@ -75,9 +76,13 @@ def main():
     # Gather, process, and save SRA dataset data
     gather_sra_data(publications_df, overwrite_intermeds=False)
 
-    # STEP 8: CEDCD DATASETS
+    # OPTIONAL STEP: CEDCD DATASETS
     # Process and save CEDCD cohort data
-    gather_cedcd_data()
+    # gather_cedcd_data()
+
+    # OPTIONAL STEP: DRYAD DATASETS
+    # Gather, process, and save Dryad dataset data
+    # gather_dryad_data(overwrite_intermeds=False)
 
     # OPTIONAL STEP: CTD^2 DATASETS AND FILES
     # Process, map, and save CTD^2 datasets and files. Unlikely to change often.
@@ -89,7 +94,10 @@ def main():
     # OPTIONAL STEP: TCIA DATASETS
     # Refresh the TCIA catalog independently with python -m modules.gather_tcia_data.
 
-    # STEP 9: PACKAGE
+    # OPTIONAL STEP: TCIA DATASETS
+    # Refresh the TCIA catalog independently with python -m modules.gather_tcia_data.
+
+    # STEP 8: PACKAGE
     # Final packaging steps to store output files as TSVs
     package_output_data()
 
@@ -97,7 +105,7 @@ def main():
     # Run modules.apply_iotn_catalog_tags after packaging to gather missing IOTN studies.
     # Later packaging preserves enrichment using the saved IOTN-only overlay.
 
-    # STEP 10: VALIDATE
+    # STEP 9: VALIDATE
     # Create report for QA testing of data within site UI
     build_validation_file()
 
