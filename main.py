@@ -94,9 +94,6 @@ def main():
     # OPTIONAL STEP: TCIA DATASETS
     # Refresh the TCIA catalog independently with python -m modules.gather_tcia_data.
 
-    # OPTIONAL STEP: TCIA DATASETS
-    # Refresh the TCIA catalog independently with python -m modules.gather_tcia_data.
-
     # STEP 8: PACKAGE
     # Final packaging steps to store output files as TSVs
     package_output_data()
