@@ -184,6 +184,8 @@ class TestGetDryadPage:
 
         assert result == {"total": 1}
         assert mock_get.call_count == 2
+        assert all(call.kwargs["headers"]["User-Agent"] == config.DRYAD_USER_AGENT
+                   for call in mock_get.call_args_list)
         mock_sleep.assert_called_once_with(7)
 
     def test_raises_after_persistent_server_errors(self):

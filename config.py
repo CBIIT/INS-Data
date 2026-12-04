@@ -909,8 +909,8 @@ DRYAD_NCI_FUNDED_ONLY = False
 DRYAD_NCI_ROR = "https://ror.org/040gcmg81"     # National Cancer Institute
 
 # Descriptive User-Agent sent with every Dryad request
-DRYAD_USER_AGENT = ("INS-Data-Dryad-Gather/1.0 "
-                    "(NCI INS dataset gathering; "
+DRYAD_USER_AGENT = ("INS-Data/2.x "
+                    "(Cancer dataset gathering for NIH/NCI; "
                     "+https://github.com/CBIIT/INS-Data)")
 
 # Dryad intermediates

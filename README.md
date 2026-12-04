@@ -57,13 +57,13 @@ The INS Data Gathering workflow consists of the following steps designed to run 
 4. [Gather Publications](#gather-publications)
 5. [Gather GEO Datasets](#gather-geo-datasets)
 6. [Gather SRA Datasets](#gather-sra-datasets)
-7. [Process CEDCD Cohorts](#gather-cedcd-datasets)
-8. [Gather Dryad Datasets](#gather-dryad-datasets)
-9. [Package Data](#package-data)
-10. [Validate Data](#validate-data)
+7. [Package Data](#package-data)
+8. [Validate Data](#validate-data)
 
 The workflow is supported by additional, independent steps run as needed:
 
+- [Process CEDCD Cohorts](#gather-cedcd-datasets)
+- [Gather Dryad Datasets](#gather-dryad-datasets)
 - [Process CTD^2 Datasets](#process-ctd2-datasets)
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
@@ -343,7 +343,7 @@ python modules/gather_sra_data.py
 All CEDCD cohort processing is handled within the `gather_cedcd_data.py` module and can be run as an independent process with the command:
 
 ```bash
-python modules/gather_cedcd_data.py
+python modules/gather_cedcd_data
 ```
 
 1. **Load CEDCD cohort metadata**
@@ -373,7 +373,7 @@ python modules/gather_cedcd_data.py
 All Dryad dataset processing is handled within the `gather_dryad_data.py` module and can be run as an independent process with the command:
 
 ```bash
-python modules/gather_dryad_data.py
+python modules/gather_dryad_data
 ```
 
 1. **Search the Dryad API**
@@ -516,7 +516,7 @@ The catalog rarely changes, so it is curated **by hand** into a small tags file 
 All IOTN catalog application steps are handled within the `apply_iotn_catalog_tags.py` module and can be run as an independent process from the repository root:
 
 ```bash
-python -m modules.apply_iotn_catalog_tags
+python modules/apply_iotn_catalog_tags
 ```
 
 NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or gather newly missing studies. Neither command needs arguments. When revising or removing existing tags, run packaging first; the standalone application is additive.
@@ -550,7 +550,7 @@ NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or g
 After initialization, packaging alone preserves IOTN enrichment and additional studies without network access:
 
 ```bash
-python -m modules.package_output_data
+python modules/package_output_data
 ```
 
 The `preserve_iotn_overlay.py` helper runs at each dbGaP/GEO/SRA writer, after normal standardization and before saving the TSV. It reads only the curated tags and saved IOTN-only metadata. Source selection, packaging order, other repositories, and QA/checksum steps are unchanged.
@@ -702,7 +702,7 @@ python modules/package_resources.py
 All final data packaging steps are handled within the `package_output_data.py` module and can be run as an independent process with the command:
 
 ```bash
-python -m modules.package_output_data
+python modules/package_output_data
 ```
 
 1. **Load data and scan curated files**
@@ -909,10 +909,11 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     - **Never commit API keys to GitHub. Keep them on your local.**
     - Failure to add a valid API key here will triple the time required for the PubMed API data gathering process.
 
-6. **Add or update the input CSV from CEDCD**
+6. **Add or update the input CSV from CEDCD (optional)**
     - Reach out to the Cancer Epidemiology Descriptive Cohort Database ([CEDCD](https://cedcd.nci.nih.gov/)) team to ask if an updated CSV is available
     - If so, add the csv to a versioned input `00_input/cedcd/` folder
     - Update the `CEDCD_VERSION` in `config.py`
+    - Run `python modules/gather_cedcd_data` to process the CSV before packaging.
 
 7. **Run the pipeline**
     - In the command terminal, run the main workflow from the INS-Data root directory with:
@@ -921,7 +922,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     python main.py
     ```
 
-    - This will run all steps of the workflow in order and save all output files in locations defined in `config.py`
+    - This will run the default workflow in order and save output files in locations defined in `config.py`. Packaging also processes optional dataset intermediates when available.
     - **OPTIONAL** - Instead of `main.py`, modules can be run as independent processes with the following commands:
 
         ```bash
@@ -932,8 +933,6 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
         python modules/gather_publication_data.py
         python modules/gather_geo_data.py
         python modules/gather_sra_data.py
-        python modules/gather_cedcd_data.py
-        python modules/gather_dryad_data.py
         python modules/package_output_data.py
         python modules/build_validation_file.py
         ```
@@ -984,7 +983,18 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     - When saving curated TSVs from Excel, use **Unicode Text** to keep all characters. **Text (Tab delimited)** replaces characters such as `β` or `≤` with `?`.
     - After packaging, review any reports in `reports/special_characters/` and fix flagged values in the curated files.
 
-11. **Check URL health before loading (optional)**
+11. **Update datasets that do not require inputs (optional)**
+    - **Dryad**: Update `DRYAD_VERSION` in `config.py` to gather a fresh API snapshot. The existing raw results and PMID cache are reused when the version is unchanged.
+    - Run the Dryad gatherer and package its intermediate output:
+
+    ```bash
+    python modules/gather_dryad_data
+    python modules/package_output_data
+    ```
+
+    - Project and program intermediates are used to map DOCs when available; the Dryad search itself requires no input files. See [Gather Dryad Datasets](#gather-dryad-datasets) for details.
+
+12. **Check URL health before loading (optional)**
     - Review `URL_HEALTH_TARGETS` in `config.py` and run the URL health check against the packaged outputs:
 
     ```bash
@@ -993,15 +1003,15 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
 
     - Review Red and Yellow URLs in the console summary or `reports/url_health/urlHealthReport_{date}.csv` and fix them in the source data as needed
 
-12. **Apply IOTN after initial packaging or when studies are missing**
+13. **Apply IOTN after initial packaging or when studies are missing**
     - Curate the IOTN tags file as `data/00_input/iotn/INS_IOTNCatalog_tags_{version}.csv` (see [Curating the IOTN Tags File](#curating-the-iotn-tags-file)) and update `IOTN_CATALOG_VERSION` in `config.py`
     - If the tags file lists dbGaP studies that INS does not have, download an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV that includes them as `data/00_input/iotn/dbgap_additional_studies_{version}.csv`
     - Package first, apply IOTN, then package again so normal character QA checks the enriched dbGaP, GEO, and SRA outputs:
 
     ```bash
-    python -m modules.package_output_data
-    python -m modules.apply_iotn_catalog_tags
-    python -m modules.package_output_data
+    python modules/package_output_data
+    python modules/apply_iotn_catalog_tags
+    python modules/package_output_data
     ```
 
     - Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`. Subsequent packaging preserves IOTN offline. Run the application again if packaging warns about newly missing IOTN metadata, or after a dbGaP refresh to regenerate clones.
