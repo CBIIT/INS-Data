@@ -36,6 +36,9 @@ CTD2_VERSION = "2025-12-01"
 # Version of DCEG Cohorts curated dataset
 DCEG_COHORTS_VERSION = "2026-10-19"    # <-- CHANGE VERSION HERE
 
+# Version of NIH Figshare curated dataset
+NIH_FIGSHARE_VERSION = "2026-12-07"    # <-- CHANGE VERSION HERE
+
 # Version of NCCR curated dataset
 NCCR_VERSION = "2026-10-06"            # <-- CHANGE VERSION HERE
 
@@ -608,6 +611,33 @@ COLUMN_CONFIGS = {
                      'dataset_minimum_age_at_baseline',
                      'dataset_maximum_age_at_baseline'],
     },
+    'nih_figshare_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'institute': 'institute',
+            'PI_name': 'PI_name',
+            'POC_name': 'POC_name',
+            'POC_email': 'POC_email',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'assay_method': 'assay_method',
+            'primary_disease': 'primary_disease',
+            'related_terms': 'related_terms',
+        },
+        'list_like_cols': ['PI_name', 'POC_name', 'dataset_pmid',
+                           'funding_source', 'assay_method',
+                           'primary_disease', 'related_terms'],
+        'html_tag_cols': None,
+    },
     'nccr_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -953,6 +983,12 @@ DCEG_OUTPUT_DIR = OUTPUT_DIR + "dceg_cohorts/" + DCEG_COHORTS_VERSION + "/"
 DCEG_OUTPUT_PATH = DCEG_OUTPUT_DIR + "dceg_datasets_curated_clean.tsv"
 
 
+# NIH Figshare (curated only, no gathering pipeline)
+NIH_FIGSHARE_INTERMED_DIR = INTERMED_DIR + "nih_figshare/" + NIH_FIGSHARE_VERSION + "/"
+NIH_FIGSHARE_CURATED_INTERMED_PATH = NIH_FIGSHARE_INTERMED_DIR + "figshare_datasets.tsv"
+NIH_FIGSHARE_OUTPUT_DIR = OUTPUT_DIR + "nih_figshare/" + NIH_FIGSHARE_VERSION + "/"
+NIH_FIGSHARE_OUTPUT_PATH = NIH_FIGSHARE_OUTPUT_DIR + "figshare_datasets_clean.tsv"
+
 # NCCR (curated only, no gathering pipeline)
 
 # NCCR intermediate - curated TSV lives directly in intermediates
@@ -1001,6 +1037,7 @@ URL_HEALTH_TARGETS = {
     # URLs within curated files are high-priority targets for the check
     PROGRAMS_OUTPUT_PATH: ['program_link', 'data_link'],
     # DCEG_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # NIH_FIGSHARE_OUTPUT_PATH: ['dataset_source_url'],
     # NCCR_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DCTD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CEDCD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],

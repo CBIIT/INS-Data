@@ -10,6 +10,7 @@ all data for INS loading.
 import os
 import re
 import runpy
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -164,7 +165,8 @@ class TestAddTypeColumn:
         df = pd.DataFrame({"col": [1, 2]})
         for dtype in ("dbgap_dataset", "geo_dataset", "sra_dataset",
                        "cedcd_dataset", "ctd2_dataset", "dceg_dataset",
-                       "nccr_dataset", "dctd_dataset", "dryad_dataset"):
+                       "nih_figshare_dataset", "nccr_dataset", "dctd_dataset",
+                       "dryad_dataset"):
             result = add_type_column(df, dtype)
             assert all(result["type"] == "dataset"), (
                 f"{dtype} should map to 'dataset'")
@@ -1235,6 +1237,116 @@ class TestWriteSpecialCharacterScan:
         write_special_character_scan([], str(report_path))
         assert not report_path.exists()
         assert "Removed outdated report" in capsys.readouterr().out
+
+
+class TestNihFigsharePackaging:
+
+    @pytest.fixture
+    def workspace(self, tmp_path, monkeypatch):
+        for name, value in vars(ins_config).copy().items():
+            if isinstance(value, str) and value.startswith(('data/', 'reports/')):
+                monkeypatch.setattr(ins_config, name, str(tmp_path / value))
+        Path(ins_config.OUTPUT_GATHERED_DIR).mkdir(parents=True)
+
+    @pytest.fixture
+    def curated_row(self):
+        row = {column: '' for column in
+               ins_config.COLUMN_CONFIGS['nih_figshare_dataset']['keep_and_rename']}
+        row.update(
+            type='incorrect_type', dataset_uuid='curated-uuid',
+            dataset_source_repo='NIH Figshare', dataset_title='Study title',
+            description='Study description',
+            dataset_source_id='10.35092/yhjc.123456',
+            dataset_source_url='https://doi.org/10.35092/yhjc.123456',
+            institute='Research Institute', PI_name='Mej\u00eda; Smith',
+            POC_name='Mej\u00eda', POC_email='contact@example.org',
+            dataset_pmid='12345678; 23456789',
+            funding_source='R01CA123456; R01CA234567',
+            release_date='4/3/2019', assay_method='RNA-seq; Proteomics',
+            primary_disease='Melanoma; Breast Cancer',
+            related_terms='Cancer; Immunology',
+        )
+        return row
+
+    def test_packages_curated_fields_with_deterministic_uuids(
+            self, workspace, curated_row):
+        rows = [curated_row, dict(curated_row, dataset_title='Another study',
+                                  dataset_source_id='10.35092/yhjc.654321')]
+        output = package_module.package_nih_figshare_datasets(
+            pd.DataFrame(rows), ins_config.COLUMN_CONFIGS)
+        expected = [
+            str(uuid.uuid5(
+                uuid.UUID('12345678-1234-5678-1234-567812345678'),
+                row['dataset_source_repo'] + '||' + row['dataset_source_id']))
+            for row in rows
+        ]
+        path = Path(ins_config.NIH_FIGSHARE_OUTPUT_PATH)
+        saved = pd.read_csv(path, sep='\t', keep_default_na=False)
+        assert saved.dataset_uuid.tolist() == expected
+        assert saved.type.tolist() == ['dataset', 'dataset']
+        assert list(saved.columns) == list(
+            ins_config.COLUMN_CONFIGS['nih_figshare_dataset']['keep_and_rename'].values())
+        for column in ['institute', 'POC_name', 'POC_email', 'release_date']:
+            assert saved.iloc[0][column] == curated_row[column]
+        for column in ins_config.COLUMN_CONFIGS['nih_figshare_dataset']['list_like_cols']:
+            assert saved.iloc[0][column] == curated_row[column].replace('; ', ';')
+        assert output.dataset_uuid.astype(str).tolist() == expected
+        first = path.read_bytes()
+        package_module.package_nih_figshare_datasets(
+            pd.DataFrame(rows), ins_config.COLUMN_CONFIGS)
+        assert path.read_bytes() == first
+        retitled = package_module.package_nih_figshare_datasets(
+            pd.DataFrame([dict(curated_row, dataset_title='Revised title')]),
+            ins_config.COLUMN_CONFIGS)
+        assert retitled.dataset_uuid.astype(str).tolist() == expected[:1]
+
+    def test_missing_curated_field_raises(self, workspace, curated_row):
+        del curated_row['POC_email']
+        with pytest.raises(ValueError, match='POC_email'):
+            package_module.package_nih_figshare_datasets(
+                pd.DataFrame([curated_row]), ins_config.COLUMN_CONFIGS)
+        assert not Path(ins_config.NIH_FIGSHARE_OUTPUT_PATH).exists()
+
+    @pytest.mark.parametrize('source_state', ['missing', 'cp1252', 'utf8-damaged'])
+    def test_workflow_loads_optional_source_and_includes_character_qa(
+            self, workspace, curated_row, source_state, capsys):
+        input_path = Path(ins_config.NIH_FIGSHARE_CURATED_INTERMED_PATH)
+        if source_state != 'missing':
+            input_path.parent.mkdir(parents=True)
+            encoding = 'cp1252' if source_state == 'cp1252' else 'utf-8'
+            if source_state == 'utf8-damaged':
+                curated_row['description'] = 'Damaged \ufffd text'
+            pd.DataFrame([curated_row]).to_csv(
+                input_path, sep='\t', index=False, encoding=encoding)
+
+        with patch.object(package_module, 'run_output_character_qa',
+                          wraps=package_module.run_output_character_qa) as qa, \
+                patch.object(package_module, 'preserve_iotn_overlay') as preserve, \
+                patch('socket.socket.connect', side_effect=AssertionError('Network in packaging')):
+            package_module.package_output_data()
+        preserve.assert_not_called()
+        output_path = Path(ins_config.NIH_FIGSHARE_OUTPUT_PATH)
+        output_files = qa.call_args.args[0]
+        if source_state == 'missing':
+            assert not output_path.exists()
+            assert output_files == []
+            assert 'No NIH Figshare Datasets file found.' in capsys.readouterr().out
+        else:
+            saved = pd.read_csv(output_path, sep='\t', keep_default_na=False)
+            assert saved.dataset_source_id.tolist() == [curated_row['dataset_source_id']]
+            assert saved.POC_name.tolist() == [curated_row['POC_name']]
+            assert saved.dataset_pmid.tolist() == ['12345678;23456789']
+            assert output_files == [('nih_figshare_dataset', str(output_path))]
+            console = capsys.readouterr().out
+            assert 'Output character QA across 1 file(s):' in console
+            report_path = Path(ins_config.SPECIAL_CHARACTER_CURATED_SCAN_PATH)
+            if source_state == 'utf8-damaged':
+                report = pd.read_csv(report_path)
+                assert report.source_file.tolist() == [str(input_path)]
+                assert report.column.tolist() == ['description']
+            else:
+                assert not report_path.exists()
+                assert 'Retrying with cp1252 encoding' in console
 
 
 class TestIotnPackagingWorkflow:
