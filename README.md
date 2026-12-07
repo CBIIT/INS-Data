@@ -70,7 +70,7 @@ The workflow is supported by additional, independent steps run as needed:
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
 - [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
-- [Process Curated Sources (DCEG Cohorts, NCCR, DCTD)](#process-curated-sources)
+- [Process Curated Sources (DCEG Cohorts, NIH Figshare, NCCR, DCTD)](#process-curated-sources)
 - [Curate Resources](#curate-resources)
 - [Check URL Health](#check-url-health)
 
@@ -709,6 +709,12 @@ NOTE: CTD^2 input data is not expected to change frequently. This module should 
 
 Cohort datasets from the [NCI Division of Cancer Epidemiology and Genetics (DCEG)](https://dceg.cancer.gov/research/who-we-study/cohorts) are included in INS as curated datasets. The curated TSV is placed in a versioned `data/01_intermediate/dceg_cohorts/` directory and the `DCEG_COHORTS_VERSION` in `config.py` should be updated to match.
 
+### NIH Figshare
+
+NIH Figshare datasets are included in INS as a curated-only source, with no API gathering step. Place `figshare_datasets.tsv` in `data/01_intermediate/nih_figshare/{version}/` and update `NIH_FIGSHARE_VERSION` in `config.py` to match. Packaging writes `figshare_datasets_clean.tsv` to `data/02_output/nih_figshare/{version}/`.
+
+The output retains all 17 curated columns, including `institute`, `PI_name`, `POC_name`, and `POC_email`; it does not add DCEG-specific cohort fields. Packaging regenerates `dataset_uuid` using UUID5 from `dataset_source_repo||dataset_source_id`, matching dbGaP. Because Figshare DOIs are stable, title edits do not change UUIDs. Release dates are retained without date reformatting. Semicolon-separated names, PMIDs, funding sources, assay methods, diseases, and related terms use the standard list cleaning. Input encoding fallback and output character-QA reports apply as for other curated sources.
+
 ### NCCR Data Platform
 
 Datasets from the [NCI Childhood Cancer Data Initiative (CCDI) National Childhood Cancer Registry (NCCR) Data Platform](https://nccrdataplatform.ccdi.cancer.gov/home) are included in INS as curated datasets. The curated TSV is placed in a versioned `data/01_intermediate/nccr/` directory and the `NCCR_VERSION` in `config.py` should be updated to match.
@@ -764,7 +770,7 @@ python modules/package_output_data
 ```
 
 1. **Load data and scan curated files**
-    - Loads intermediate files from each gathering step. Curated files (dbGaP, SRA, DCEG, NCCR, DCTD, CTD^2) are used when available
+    - Loads intermediate files from each gathering step. Curated files (dbGaP, SRA, DCEG, NIH Figshare, NCCR, DCTD, CTD^2) are used when available
     - Curated files are read in whichever encoding Excel saved them: UTF-16 ("Unicode Text"), UTF-8 with or without BOM ("CSV UTF-8"), or cp1252 ("Text (Tab delimited)")
     - Scans curated files for damage from Excel saves before any cleaning:
         - `?` between letters (e.g. `ROR?t`), where Excel replaced a character it could not save
@@ -1036,6 +1042,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
 10. **Add or update curated source files (optional)**
     - **DCEG Cohorts**: Place the curated TSV as `dceg_datasets_curated.tsv` in a versioned `data/01_intermediate/dceg_cohorts/` directory. Update `DCEG_COHORTS_VERSION` in `config.py`.
     - **NCCR Data Platform**: Place the curated TSV as `nccr_datasets_curated.tsv` in a versioned `data/01_intermediate/nccr/` directory. Update `NCCR_VERSION` in `config.py`.
+    - **NIH Figshare**: Place `figshare_datasets.tsv` in `data/01_intermediate/nih_figshare/{version}/`. Update `NIH_FIGSHARE_VERSION` in `config.py`. Packaging writes `figshare_datasets_clean.tsv` in the matching versioned output directory.
     - **DCTD Datasets**: Place the curated TSV as `dctd_datasets_curated.tsv` in a versioned `data/01_intermediate/dctd/` directory. Update `DCTD_VERSION` in `config.py`.
     - Curated sources are processed automatically during the [Package Data](#package-data) step.
     - When saving curated TSVs from Excel, use **Unicode Text** to keep all characters. **Text (Tab delimited)** replaces characters such as `β` or `≤` with `?`.
