@@ -165,8 +165,8 @@ class TestAddTypeColumn:
         df = pd.DataFrame({"col": [1, 2]})
         for dtype in ("dbgap_dataset", "geo_dataset", "sra_dataset",
                        "cedcd_dataset", "ctd2_dataset", "dceg_dataset",
-                       "nih_figshare_dataset", "nccr_dataset", "dctd_dataset",
-                       "dryad_dataset"):
+                       "nccr_dataset", "dctd_dataset", "dryad_dataset",
+                       "tcia_dataset", "nih_figshare_dataset"):
             result = add_type_column(df, dtype)
             assert all(result["type"] == "dataset"), (
                 f"{dtype} should map to 'dataset'")
