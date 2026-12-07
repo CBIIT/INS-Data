@@ -83,6 +83,10 @@ DISEASE_GROUPS = {
     'Wilms Tumor': [],
 }
 DISEASE_MAP = {raw: ins for ins, raws in DISEASE_GROUPS.items() for raw in [ins, *raws]}
+PRIMARY_DISEASE_OVERRIDES = {
+    '10.7937/rrse-w278': 'Brain Cancer',
+    '10.7937/3yat-e768': 'Brain Cancer',
+}
 
 # TCIA data types that describe how data were acquired, as INS assay methods
 ASSAY_METHODS = {
@@ -325,7 +329,10 @@ def citation_names(creators):
 
 
 def primary_disease(diseases, doi):
-    """Roll TCIA cancer types up to one INS primary disease."""
+    """Use the DOI override, otherwise roll TCIA cancer types up to one INS disease."""
+    override = PRIMARY_DISEASE_OVERRIDES.get(doi.casefold())
+    if override is not None:
+        return override
     reported = [d for d in diseases if d.casefold() != 'not applicable']
     substantive = [d for d in diseases if d.casefold() not in NON_DISEASE_TYPES]
     primary = ('Multiple Cancer Types' if len(substantive) > 1

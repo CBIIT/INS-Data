@@ -138,6 +138,19 @@ def test_primary_disease_mapping():
         tcia.primary_disease(['Thymoma'], 'doi')
 
 
+@pytest.mark.parametrize('doi,diseases', [
+    ('10.7937/RRSE-W278', ['Breast Cancer', 'Metastatic disease']),
+    ('10.7937/3yat-e768', ['Metastatic disease']),
+])
+def test_doi_override_preserves_tcia_diseases(doi, diseases):
+    record = catalog_record('collection_', doi)
+    record['cancer_types'] = diseases
+    row = tcia.map_dataset(record, 'collection_', 'Imaging Collection', doi,
+                           {'creators': [], 'registered': ''}, {})
+    assert row['primary_disease'] == 'Brain Cancer'
+    assert row['related_diseases'] == ';'.join(diseases)
+
+
 def test_unclassified_data_type_stops_mapping():
     with pytest.raises(ValueError, match="Unclassified TCIA data type 'Holography'"):
         tcia.assay_methods({'data_types': ['CT']}, [{'data type': ['Holography']}])
