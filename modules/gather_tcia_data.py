@@ -42,6 +42,48 @@ DOI = re.compile(r'10\.\d{4,9}/[^\s"\'<>]+')
 PUBMED_LINK = re.compile(r'(?:pubmed\.ncbi\.nlm\.nih\.gov/|ncbi\.nlm\.nih\.gov/pubmed/)(\d+)')
 # Cancer type labels that qualify rather than name a disease
 NON_DISEASE_TYPES = {'not applicable', 'non-cancer', 'metastatic disease', 'various'}
+# INS primary diseases and the TCIA names regrouped under them; keys map to themselves
+DISEASE_GROUPS = {
+    'Lung Cancer': ['Malignant Lung Neoplasm', 'Lung Non-Small Cell Carcinoma',
+                    'Lung Adenocarcinoma', 'Lung Squamous Cell Carcinoma'],
+    'Gliomas': ['Glioblastoma', 'Low Grade Glioma', 'Glioma', 'Diffuse Glioma',
+                'Diffuse Midline Glioma'],
+    'Head and Neck Cancer': ['Head and Neck Squamous Cell Carcinoma',
+                             'Head and Neck Carcinomas', 'Nasopharyngeal Cancer',
+                             'Oropharyngeal Cancer'],
+    'Kidney Cancer': ['Kidney Renal Clear Cell Carcinoma',
+                      'Kidney Renal Papillary Cell Carcinoma', 'Kidney Chromophobe',
+                      'Renal Clear Cell Carcinoma'],
+    'Colorectal Cancer': ['Colon Cancer', 'Colon Adenocarcinoma', 'Rectal Adenocarcinoma'],
+    'Liver Cancer': ['Hepatocellular Carcinoma', 'Hepatoblastoma'],
+    'Pancreatic Cancer': ['Pancreatic Adenocarcinoma', 'Pancreatic Ductal Adenocarcinoma',
+                          'Pancreatic Neuroendocrine Tumor', 'Ductal Adenocarcinoma'],
+    'Ovarian Cancer': ['Ovarian High Grade Serous Adenocarcinoma',
+                       'Ovarian Serous Cystadenocarcinoma'],
+    'Breast Cancer': ['Breast Invasive Carcinoma', 'HER2+ Breast Cancer'],
+    'Leukemias': ['Acute Myeloid Leukemia', 'Leukemia'],
+    'Lymphomas': ['Lymphoma', 'Hodgkin Lymphoma', 'Diffuse Large B-Cell Lymphoma'],
+    'Soft Tissue Tumors and Sarcomas': ['Sarcoma', 'Soft Tissue Sarcoma',
+                                        'Desmoid-Type Fibromatosis'],
+    'Endometrial Cancer': ['Endometrial Carcinoma'],
+    'Esophageal Cancer': ['Esophageal Carcinoma'],
+    'Gastrointestinal Cancer': ['Stomach Adenocarcinoma', 'Gastroesophageal Cancer'],
+    'Adrenal Gland Cancer': ['Adrenocortical Carcinoma'],
+    'Meningiomas': ['Meningioma'],
+    'Nerve Sheath Tumors': ['Vestibular Schwannoma'],
+    'Melanomas': ['Melanoma', 'Cutaneous Melanoma'],
+    'Healthy Patients': ['Healthy Subject'],
+    'Non-Cancer': ['COVID-19 Infection', 'Lymphadenopathy'],
+    'Multiple Cancer Types': ['Various'],
+    # Kept as-is
+    'Anal Cancer': [], 'Bladder Cancer': [], 'Brain Cancer': [], 'Cervical Cancer': [],
+    'Clear Cell Carcinoma': [], 'Medulloblastoma': [], 'Metastatic disease': [],
+    'Multiple Myeloma': [], 'Not Reported': [], 'Osteosarcoma': [], 'Prostate Cancer': [],
+    'Skin Cancer': [], 'Squamous Cell Carcinoma': [], 'Thyroid Cancer': [],
+    'Wilms Tumor': [],
+}
+DISEASE_MAP = {raw: ins for ins, raws in DISEASE_GROUPS.items() for raw in [ins, *raws]}
+
 # TCIA data types that describe how data were acquired, as INS assay methods
 ASSAY_METHODS = {
     'CT': 'Computed Tomography (CT)',
@@ -282,12 +324,20 @@ def citation_names(creators):
     return ';'.join(terms(names))
 
 
-def map_dataset(record, prefix, study_type, doi, citation, pubmed):
-    diseases = terms(record.get('cancer_types'))
+def primary_disease(diseases, doi):
+    """Roll TCIA cancer types up to one INS primary disease."""
     reported = [d for d in diseases if d.casefold() != 'not applicable']
     substantive = [d for d in diseases if d.casefold() not in NON_DISEASE_TYPES]
     primary = ('Multiple Cancer Types' if len(substantive) > 1
                else next(iter(substantive or reported), 'Not Reported'))
+    if primary not in DISEASE_MAP:
+        raise ValueError(f'Unmapped TCIA primary disease for {doi}: {primary!r}')
+    return DISEASE_MAP[primary]
+
+
+def map_dataset(record, prefix, study_type, doi, citation, pubmed):
+    diseases = terms(record.get('cancer_types'))
+    primary = primary_disease(diseases, doi)
     downloads = [d for d in record.get(prefix + 'downloads') or [] if d]
     licenses = terms(*[(d.get('license') or {}).get('label') for d in downloads])
     publication_dois, pmids = publications(record)

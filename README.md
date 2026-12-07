@@ -426,9 +426,10 @@ The source records, the DataCite fields used and the PubMed lookups
 (`tcia_pubmed.json`) are cached in `data/01_intermediate/tcia/<version>/`; a rerun
 with complete caches works offline.
 Incomplete catalogs, missing/duplicate DOIs (including case variants), failed
-requests, or a TCIA data type not listed in `ASSAY_METHODS` or `NON_ASSAY_TYPES`
+requests, a TCIA data type not listed in `ASSAY_METHODS` or `NON_ASSAY_TYPES`, or a
+primary disease not listed in `DISEASE_GROUPS`
 (in `modules/gather_tcia_data.py`) stop the gather rather than publish a partial
-CSV. Classify a new data type in one of those lists and rerun. For an HTTP failure see
+CSV. Classify a new data type or disease in one of those lists and rerun. For an HTTP failure see
 `reports/tcia/<version>/api_errors.csv` rerun to retry
 missing DataCite and PubMed lookups.
 The intermediate `tcia_datasets.csv` is picked up by the normal packaging step,
@@ -441,7 +442,7 @@ which also processes other sources with intermediates. The load file is
 | `study_type`, `dataset_source_url`, `study_links` | `Collection` or `Analysis Result`; TCIA landing page; DOI resolver link, respectively. |
 | `dataset_title`, `description` | Full title and formatted summary (abstract if summary is empty). Keep text, lists, tables and links; resolve relative links against TCIA. |
 | `PI_name`, `release_date` | First and last DataCite creators (one name if the same) and DOI registration date (`YYYY-MM-DD`). |
-| `primary_disease`, `related_diseases` | The one reported disease, or `Multiple Cancer Types` if several. `Non-Cancer`, `Metastatic disease`, `Various` and `Not Applicable` qualify rather than name a disease and are not counted; if only those are reported, the first (other than `Not Applicable`) is used, or `Not Reported` if none. The full source list is kept in `related_diseases`. |
+| `primary_disease`, `related_diseases` | The one reported disease, or `Multiple Cancer Types` if several. `Non-Cancer`, `Metastatic disease`, `Various` and `Not Applicable` qualify rather than name a disease and are not counted; if only those are reported, the first (other than `Not Applicable`) is used, or `Not Reported` if none. The result is then regrouped to the closest INS primary disease with `DISEASE_GROUPS` (e.g. `Glioblastoma` → `Gliomas`, `Malignant Lung Neoplasm` → `Lung Cancer`, `COVID-19 Infection` → `Non-Cancer`, `Various` → `Multiple Cancer Types`). Values that are already INS terms (e.g. `Wilms Tumor`) are listed as their own group and kept as-is. The original TCIA names are kept in `related_diseases`. |
 | `assay_method` | Union of top-level and per-download data types that describe acquisition, with readable names (e.g. `MR` → `Magnetic Resonance Imaging (MRI)`, `Whole Slide Image` → `Whole Slide Imaging`; see `ASSAY_METHODS`). Clinical, documentation, annotation and derived types (e.g. `Demographic`, `Other`, `RTSTRUCT`, `Segmentation`, `Measurement`) are omitted, so some Analysis Results have none. |
 | `limitations_for_reuse` | Distinct sorted download license labels. |
 | `dataset_pmid` | PMIDs of TCIA "Publication Citation" entries: direct PubMed links, plus each cited DOI's PMID when PubMed returns exactly one article whose record lists that DOI. |

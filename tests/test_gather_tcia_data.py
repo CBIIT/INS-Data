@@ -32,7 +32,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     collection = catalog_record('collection_', '10.1234/One')
     collection.update({
-        'cancer_types': ['Disease A', 'Metastatic disease'], 'species': ['Human'],
+        'cancer_types': ['Glioblastoma', 'Metastatic disease'], 'species': ['Human'],
         'cancer_locations': ['Lung', False], 'program': {'program_name': 'TCGA'},
         'data_types': ['MR'],
         'collection_downloads': [
@@ -108,8 +108,8 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     assert first['release_date'] == '2016-01-24'
     assert first['limitations_for_reuse'] == 'CC BY 4.0;Restricted'
     assert first['assay_method'] == 'Magnetic Resonance Imaging (MRI)'
-    assert first['primary_disease'] == 'Disease A'
-    assert first['related_diseases'] == 'Disease A;Metastatic disease'
+    assert first['primary_disease'] == 'Gliomas'
+    assert first['related_diseases'] == 'Glioblastoma;Metastatic disease'
     assert 'https://www.cancerimagingarchive.net/methods' in first['description']
     assert single['primary_disease'] == 'Not Reported'
     assert analysis['primary_disease'] == 'Multiple Cancer Types'
@@ -127,6 +127,15 @@ def test_incomplete_catalog_not_cached(tmp_path):
         with pytest.raises(ValueError, match='Incomplete TCIA'):
             tcia.load_catalog(Mock(), tmp_path, 'collections')
     assert not list(tmp_path.iterdir())
+
+
+def test_primary_disease_mapping():
+    assert tcia.primary_disease(['Various'], 'doi') == 'Multiple Cancer Types'
+    assert tcia.primary_disease(['COVID-19 Infection', 'Non-Cancer'], 'doi') == 'Non-Cancer'
+    assert tcia.primary_disease(['Metastatic disease'], 'doi') == 'Metastatic disease'
+    assert tcia.primary_disease(['Wilms Tumor'], 'doi') == 'Wilms Tumor'
+    with pytest.raises(ValueError, match="Unmapped TCIA primary disease for doi: 'Thymoma'"):
+        tcia.primary_disease(['Thymoma'], 'doi')
 
 
 def test_unclassified_data_type_stops_mapping():
