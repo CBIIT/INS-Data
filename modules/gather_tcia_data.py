@@ -42,6 +42,8 @@ DOI = re.compile(r'10\.\d{4,9}/[^\s"\'<>]+')
 PUBMED_LINK = re.compile(r'(?:pubmed\.ncbi\.nlm\.nih\.gov/|ncbi\.nlm\.nih\.gov/pubmed/)(\d+)')
 # Cancer type labels that qualify rather than name a disease
 NON_DISEASE_TYPES = {'not applicable', 'non-cancer', 'metastatic disease', 'various'}
+# Placeholder or catalog-wide values dropped from related_terms (case-insensitive)
+NON_RELATED_TERMS = {'not applicable', 'various', 'community'}
 # INS primary diseases and the TCIA names regrouped under them; keys map to themselves
 DISEASE_GROUPS = {
     'Lung Cancer': ['Malignant Lung Neoplasm', 'Lung Non-Small Cell Carcinoma',
@@ -349,8 +351,9 @@ def map_dataset(record, prefix, study_type, doi, citation, pubmed):
     publication_dois, pmids = publications(record)
     pmids = terms(pmids, [pubmed.get(d.lower()) for d in publication_dois])
     program = record.get('program') or {}
-    related = terms(record.get('species'), record.get('cancer_locations'),
-                    program.get('program_name'))
+    related = [term for term in terms(record.get('species'), record.get('cancer_locations'),
+                                      program.get('program_name'))
+               if term.casefold() not in NON_RELATED_TERMS]
     title = record[prefix + 'title']
     if not title or not title.strip() or not record.get('url'):
         raise ValueError(f'Missing TCIA title or source URL for {doi}')

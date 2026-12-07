@@ -54,6 +54,8 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     })
     second = catalog_record('collection_', '10.1234/Two')
     second['cancer_types'] = ['Not Applicable']
+    second.update({'cancer_locations': ['Not Applicable', 'VARIOUS'],
+                   'program': {'program_name': 'Community'}})
     result = catalog_record('result_', '10.1234/Three')
     result.update({'result_summary': '<p>Preferred summary.</p><iframe></iframe>',
                    'subjects': 0, 'cancer_types': ['Disease B', 'Disease C', 'Non-Cancer'],
@@ -112,6 +114,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     assert first['related_diseases'] == 'Glioblastoma;Metastatic disease'
     assert 'https://www.cancerimagingarchive.net/methods' in first['description']
     assert single['primary_disease'] == 'Not Reported'
+    assert single['related_terms'] == 'Not Reported'
     assert analysis['primary_disease'] == 'Multiple Cancer Types'
     assert analysis['study_type'] == 'Imaging Analysis Result'
     assert analysis['assay_method'] == ''

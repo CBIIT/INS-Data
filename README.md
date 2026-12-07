@@ -447,7 +447,7 @@ which also processes other sources with intermediates. The load file is
 | `assay_method` | Union of top-level and per-download data types that describe acquisition, with readable names (e.g. `MR` → `Magnetic Resonance Imaging (MRI)`, `Whole Slide Image` → `Whole Slide Imaging`; see `ASSAY_METHODS`). Clinical, documentation, annotation and derived types (e.g. `Demographic`, `Other`, `RTSTRUCT`, `Segmentation`, `Measurement`) are omitted, so some Analysis Results have none. |
 | `limitations_for_reuse` | Distinct sorted download license labels. |
 | `dataset_pmid` | PMIDs of TCIA "Publication Citation" entries: direct PubMed links, plus each cited DOI's PMID when PubMed returns exactly one article whose record lists that DOI. |
-| `related_terms` | Explicit TCIA species, cancer locations and program name, deduplicated; `Not Reported` if none. |
+| `related_terms` | Explicit TCIA species, cancer locations and program name, deduplicated, excluding placeholder values in `NON_RELATED_TERMS` (`Not Applicable`, `Various`, `Community`); `Not Reported` if none. |
 | `participant_count`, `funding_source` | TCIA subjects; award numbers from the funding table and recognizable grant IDs in acknowledgements. NIH awards are reduced to the core project number (e.g. `2P50CA098131-17`, `P50 CA98131` → `P50CA098131`) and deduplicated; other IDs are kept as written. |
 
 `GPA`, `dataset_doc`, `related_genes` and `sample_count` are left
