@@ -439,7 +439,7 @@ which also processes other sources with intermediates. The load file is
 | INS field(s) | TCIA mapping |
 |---|---|
 | `dataset_source_id`, `dataset_uuid` | DOI as published; dbGaP's deterministic UUID5 namespace with name `TCIA\|\|<lowercase DOI>`, so a change in DOI letter case keeps the UUID. |
-| `study_type`, `dataset_source_url`, `study_links` | `Collection` or `Analysis Result`; TCIA landing page; DOI resolver link, respectively. |
+| `study_type`, `dataset_source_url`, `study_links` | `Imaging Collection` or `Imaging Analysis Result`; TCIA landing page; DOI resolver link, respectively. |
 | `dataset_title`, `description` | Full title and formatted summary (abstract if summary is empty). Keep text, lists, tables and links; resolve relative links against TCIA. |
 | `PI_name`, `release_date` | First and last DataCite creators (one name if the same) and DOI registration date (`YYYY-MM-DD`). |
 | `primary_disease`, `related_diseases` | The one reported disease, or `Multiple Cancer Types` if several. `Non-Cancer`, `Metastatic disease`, `Various` and `Not Applicable` qualify rather than name a disease and are not counted; if only those are reported, the first (other than `Not Applicable`) is used, or `Not Reported` if none. The result is then regrouped to the closest INS primary disease with `DISEASE_GROUPS` (e.g. `Glioblastoma` → `Gliomas`, `Malignant Lung Neoplasm` → `Lung Cancer`, `COVID-19 Infection` → `Non-Cancer`, `Various` → `Multiple Cancer Types`). Values that are already INS terms (e.g. `Wilms Tumor`) are listed as their own group and kept as-is. The original TCIA names are kept in `related_diseases`. |

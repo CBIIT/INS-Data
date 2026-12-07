@@ -30,8 +30,8 @@ DATACITE_API = 'https://api.datacite.org/dois'
 EUTILS_API = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils'
 NAMESPACE = uuid.UUID('12345678-1234-5678-1234-567812345678')
 # Endpoint, WordPress field prefix, INS study_type
-CATALOGS = [('collections', 'collection_', 'Collection'),
-            ('analysis-results', 'result_', 'Analysis Result')]
+CATALOGS = [('collections', 'collection_', 'Imaging Collection'),
+            ('analysis-results', 'result_', 'Imaging Analysis Result')]
 NIH_AWARD = re.compile(
     r'\b(?:\d?[A-Z][A-Z0-9]\d[ -]*[A-Z]{2}[ -]*\d{5,6}(?:-\d{2})?'
     r'|HHSN\d+[A-Z]?|75N\d+[A-Z0-9]+)\b')

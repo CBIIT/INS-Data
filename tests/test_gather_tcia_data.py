@@ -99,7 +99,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
         UUID('12345678-1234-5678-1234-567812345678'), 'TCIA||10.1234/one'))
     assert first['dataset_source_id'] == '10.1234/One'
     assert first['study_links'] == 'https://doi.org/10.1234/One'
-    assert first['study_type'] == 'Collection'
+    assert first['study_type'] == 'Imaging Collection'
     assert first['related_terms'] == 'Human;Lung;TCGA'
     assert first['PI_name'] == 'First Author;Last Author'
     assert single['PI_name'] == 'First Author'
@@ -113,7 +113,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     assert 'https://www.cancerimagingarchive.net/methods' in first['description']
     assert single['primary_disease'] == 'Not Reported'
     assert analysis['primary_disease'] == 'Multiple Cancer Types'
-    assert analysis['study_type'] == 'Analysis Result'
+    assert analysis['study_type'] == 'Imaging Analysis Result'
     assert analysis['assay_method'] == ''
     assert analysis['description'] == '<p>Preferred summary.</p>'
     assert analysis['participant_count'] == '0'
