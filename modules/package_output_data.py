@@ -367,6 +367,7 @@ CHARACTER_REPLACEMENTS = {
         '\u00a9': '(C)',    # Copywrite symbol
         '\u2264': '<=',     # Less than or equal to
         '\u2265': '>=',     # Greater than or equal to
+        '\u00B1': '+/-',    # Plus-minus sign
 
         # Add mappings here in the future as needed
         }
