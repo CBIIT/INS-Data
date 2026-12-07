@@ -9,6 +9,7 @@ notebooks/*
 .coverage
 cov.xml
 .pytest_cache/
+.DS_Store
 
 # Private
 .env
