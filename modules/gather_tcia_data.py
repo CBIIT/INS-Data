@@ -317,10 +317,9 @@ def publications(record):
 
 
 def citation_names(creators):
-    if not creators:
-        return ''
+    """All DataCite creators in citation order, deduplicated."""
     names = []
-    for creator in (creators[0], creators[-1]):
+    for creator in creators or []:
         if creator.get('givenName') and creator.get('familyName'):
             names.append(f"{creator['givenName']} {creator['familyName']}")
         else:

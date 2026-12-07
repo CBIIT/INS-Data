@@ -101,7 +101,7 @@ def test_paginated_gather_replay_and_package(tmp_path, monkeypatch):
     assert first['study_links'] == 'https://doi.org/10.1234/One'
     assert first['study_type'] == 'Imaging Collection'
     assert first['related_terms'] == 'Human;Lung;TCGA'
-    assert first['PI_name'] == 'First Author;Last Author'
+    assert first['PI_name'] == 'First Author;Middle Author;Last Author'
     assert single['PI_name'] == 'First Author'
     assert first['funding_source'] == '2021-REH-41;P30CA068485;R01CA166119'
     assert first['dataset_pmid'] == '333;111'
