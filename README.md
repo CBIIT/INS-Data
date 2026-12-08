@@ -475,38 +475,46 @@ python -m modules.package_output_data
     - No key is required. Anonymous requests are limited to 25 records per page; an optional `ZENODO_API_TOKEN` in `.env` raises this to 100 (see [How to Use this Repository](#how-to-use-this-repository)). Requests are retried on connection errors, rate limiting (HTTP 429), and server errors, and pause when Zenodo's rate limit is used up.
     - Saves the raw API results as `zenodo_search_results.json` in the versioned intermediate directory (`data/01_intermediate/zenodo/{ZENODO_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `ZENODO_VERSION` in `config.py` to gather a fresh copy.
 
-2. **Map related publications to PMIDs**
+2. **Exclude unusable metadata**
+    - Drops records whose title has no visible text (including whitespace-only or empty HTML). Titles such as `test` are not automatically excluded; exclude individual test deposits by record ID in `CUSTOM_EXCLUSIONS`.
+    - Records without a description are kept and get the placeholder `No description provided within dataset source: Zenodo`.
+    - Uses the small, offline `langdetect` library on the actual title and description, not Zenodo's sometimes inaccurate language labels. Detection is deterministic. URLs and email addresses are ignored; text with fewer than 50 letters is considered uncertain.
+    - Drops records when the combined non-English language score is at least 0.9, unless either field shows evidence of English (score at least 0.1). Short, uncertain and mixed-language metadata is retained conservatively. This is a screening heuristic, not a guarantee of language or scientific relevance.
+    - Saves excluded record IDs, titles and reasons to `zenodo_excluded_records.csv`. The raw JSON is unchanged, so filters are reapplied even when a cached snapshot is reused.
+    - To exclude specific records after review, add their Zenodo record IDs and optional reasons to `CUSTOM_EXCLUSIONS` in `config.py`, e.g. `'13785527': 'empty_test_dataset'`. A blank reason is recorded as `custom_exclusion`. Built-in checks run first, so a record already excluded keeps its built-in reason. IDs not found in the search results, or already excluded, are noted in the console and otherwise ignored.
+
+3. **Map related publications to PMIDs**
     - Uses related identifiers with a publication relation (`IsSupplementTo`, `IsPublishedIn`, `IsDescribedBy`, `IsDocumentedBy`, `IsCitedBy`, `IsReferencedBy`), unless Zenodo types them as a non-publication such as a dataset. PubMed IDs and PubMed links are used directly.
     - Publication DOIs are searched in PubMed with NCBI E-utilities, and a PMID is kept only when the DOI matches exactly one PubMed record. A record DOI registered outside Zenodo and Dryad is also searched, since depositors sometimes reuse the article DOI.
     - Saves the lookups as `zenodo_pmid_mapping.csv` so later runs search only new DOIs.
 
-3. **Link to NCI funding and DOCs**
+4. **Link to NCI funding and DOCs**
     - Extracts NCI core project IDs from the award numbers of structured Zenodo funding entries (e.g. `5R01CA237037-05` becomes `R01CA237037`) and uses them as `funding_source`. The rules match Dryad: awards with CA institute codes are kept whichever funder was entered, and intramural `ZI*` awards are kept only when the funder is NCI. Grant numbers mentioned only in descriptions are not used. The original funders and awards are kept in the `funders_raw` column of the intermediate file.
     - Links core projects to INS projects, programs, and DOCs to fill `dataset_doc` when the project and program intermediates exist.
 
-4. **Flag NCI-related datasets**
-    - The phrase search also matches records that only mention NCI and records from non-US institutes with the same name (e.g. in Italy, Egypt, or Thailand). All search results are kept by default.
+5. **Flag NCI-related datasets**
+    - The phrase search also matches records that only mention NCI and records from non-US institutes with the same name (e.g. in Italy, Egypt, or Thailand). All records passing the quality checks are kept by default.
     - The intermediate file flags `nci_funded` (an NCI funder, matched by ROR `040gcmg81` or name, or an NCI core project) and `nci_affiliated` (a creator affiliated with NCI, matched by ROR or name). Name matches exclude non-US institutes listed in `NON_US_NCI_PATTERN` in `gather_zenodo_data.py`.
     - Set `ZENODO_NCI_RELATED_ONLY = True` in `config.py` to keep only datasets that are NCI-funded or NCI-affiliated.
 
-5. **Map to the INS dataset data model**
+6. **Map to the INS dataset data model**
 
     | INS field(s) | Zenodo mapping |
     |---|---|
     | `dataset_source_id`, `dataset_source_url` | Zenodo record ID and record page (`https://zenodo.org/records/{id}`) of the latest version. |
     | `dataset_uuid` | Deterministic UUID5 of `Zenodo\|\|<concept record ID>` in the namespace shared with other INS datasets. All versions of a record share the concept ID, so the UUID does not change when a new version is published. |
-    | `dataset_title`, `description` | Title and description. The description keeps text, lists, tables, and links (relative links resolve against Zenodo). Non-ASCII characters and apostrophes are stored as HTML codes so they survive packaging. Records without a description get `No description for this dataset was provided within source: Zenodo`. |
+    | `dataset_title`, `description` | Title and description; records missing a title are excluded, and missing descriptions get the placeholder from step 2. The description keeps text, lists, tables, and links (relative links resolve against Zenodo). Non-ASCII characters and apostrophes are stored as HTML codes so they survive packaging. |
     | `PI_name` | All creators in order as `First Last`; organizations as written. |
-    | `release_date` | Publication date as published. Most are `YYYY-MM-DD`, but some are only `YYYY-MM` or `YYYY`. |
+    | `release_date` | Publication date formatted as `MM/DD/YYYY`. Incomplete year-only or year/month dates are left blank rather than guessing the missing day. Invalid dates raise an error instead of being silently replaced. |
     | `limitations_for_reuse` | For records that are not open, an access note first (`Restricted file access` or `Embargoed file access until {date}`), then license titles. Restricted and embargoed records are kept. |
-    | `study_links` | For Zenodo copies of Dryad datasets (in the Zenodo `dryad` community with a Dryad DOI), the Dryad landing page (`https://datadryad.org/dataset/doi:{DOI}`) first. Then related identifiers as URLs, with publications first. Links to other versions of the record and identifiers that cannot be linked (e.g. bare GEO accessions) are skipped. |
-    | `dataset_pmid`, `funding_source`, `dataset_doc` | See steps 2 and 3. |
+    | `study_links` | The Dryad landing page first, when applicable, then the record DOI and concept DOI supplied by Zenodo. Includes related publication/other links and alternate identifier DOIs. DOI links use `https://doi.org/` and are deduplicated case-insensitively. External DOIs are preserved; no Zenodo DOI is invented. Version-lineage links and identifiers that cannot be linked (e.g. bare GEO accessions) are skipped. |
+    | `dataset_pmid`, `funding_source`, `dataset_doc` | See steps 3 and 4. |
     | `related_terms` | Keywords and subjects, deduplicated. |
     | `primary_disease` | `Not Reported`. |
 
     `GPA`, `assay_method`, `study_type`, `participant_count`, `sample_count`, `related_genes`, and `related_diseases` are left blank.
 
-6. **Save intermediate output**
+7. **Save intermediate output**
     - Saves the processed data as `zenodo_datasets.csv` in the intermediate data directory. Extra troubleshooting columns (`program_id`, `record_doi`, `concept_record_id`, `access_status`, `communities`, `publication_dois`, `nci_funded`, `nci_affiliated`, and `funders_raw`) are removed during packaging.
     - Final packaging writes `zenodo_datasets.tsv` to `data/02_output/zenodo/{ZENODO_VERSION}/`.
 

@@ -1019,6 +1019,13 @@ ZENODO_PER_PAGE_WITH_TOKEN = 100
 ZENODO_NCI_RELATED_ONLY = False
 ZENODO_NCI_ROR = "040gcmg81"     # National Cancer Institute. Zenodo omits https://ror.org/
 
+# Define specific Zenodo record IDs to exclude with an optional reason.
+# A blank reason is recorded as "custom_exclusion". IDs missing from the search
+# results or already excluded by another quality check are noted and ignored
+CUSTOM_EXCLUSIONS = {
+    '13785527': 'empty_test_dataset',
+}
+
 # Descriptive User-Agent sent with every Zenodo request
 ZENODO_USER_AGENT = ("INS-Data/2.x "
                      "(Cancer dataset gathering for NIH/NCI; "
@@ -1029,6 +1036,7 @@ ZENODO_INTERMED_DIR = INTERMED_DIR + "zenodo/" + ZENODO_VERSION + "/"
 ZENODO_RAW_JSON_PATH = ZENODO_INTERMED_DIR + "zenodo_search_results.json"
 ZENODO_PMID_MAPPING_PATH = ZENODO_INTERMED_DIR + "zenodo_pmid_mapping.csv"
 ZENODO_INTERMED_CSV = ZENODO_INTERMED_DIR + "zenodo_datasets.csv"
+ZENODO_EXCLUSIONS_CSV = ZENODO_INTERMED_DIR + "zenodo_excluded_records.csv"
 
 # Zenodo outputs
 ZENODO_OUTPUT_DIR = OUTPUT_DIR + "zenodo/" + ZENODO_VERSION + "/"

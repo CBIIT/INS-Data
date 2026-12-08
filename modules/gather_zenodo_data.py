@@ -10,9 +10,11 @@ exact phrase "National Cancer Institute".
 
 The workflow follows these steps:
 1. Page through the Zenodo Records API and save the raw JSON results
-2. Resolve related publication DOIs to PubMed IDs using NCBI's E-utilities
-3. Link NCI core projects and DOCs using the project and program intermediates
-4. Map Zenodo fields to the INS dataset data model and save zenodo_datasets.csv
+2. Exclude missing titles, confidently non-English metadata, and
+   record IDs listed in config.CUSTOM_EXCLUSIONS
+3. Resolve related publication DOIs to PubMed IDs using NCBI's E-utilities
+4. Link NCI core projects and DOCs using the project and program intermediates
+5. Map Zenodo fields to the INS dataset data model and save zenodo_datasets.csv
 
 The intermediate zenodo_datasets.csv is finalized with `package_output_data.py`
 into a TSV ready for loading within INS. Intermediate files are saved at each
@@ -30,10 +32,13 @@ import os
 import re
 import time
 import uuid
+from datetime import datetime
 
 import nh3
 import pandas as pd
 import requests
+from langdetect import DetectorFactory, detect_langs
+from langdetect.lang_detect_exception import LangDetectException
 from tqdm import tqdm   # for progress bars
 from Bio import Entrez  # for PubMed API
 
@@ -77,8 +82,14 @@ EXTRA_COLUMNS = [
     'funders_raw',
 ]
 
+# Language detection must give the same result when a snapshot is reprocessed.
+DetectorFactory.seed = 0
+
 # Placeholder for records without a description
 NO_DESCRIPTION = "No description for this dataset was provided within source: Zenodo"
+
+# Recorded when a configured custom exclusion has no reason
+CUSTOM_EXCLUSION_REASON = 'custom_exclusion'
 
 # Rich text kept in descriptions. Other tags are removed but their text is kept
 DESCRIPTION_TAGS = {
@@ -354,7 +365,110 @@ def format_creator_names(creators:list):
 def plain_text(markup:str):
     """Visible text of an HTML fragment."""
 
-    return html.unescape(re.sub(r'<[^>]+>', ' ', markup)).strip()
+    clean = nh3.clean(markup or '', clean_content_tags={'iframe', 'script', 'style'})
+    return html.unescape(re.sub(r'<[^>]+>', ' ', clean)).strip()
+
+
+
+def is_non_english(title:str, description:str):
+    """Conservatively detect non-English metadata locally.
+
+    Require at least 50 letters and a combined non-English score of 0.9.
+    Retain short/uncertain text or evidence of English in either field. The
+    detector need not identify the exact foreign language (e.g. Uzbek is not
+    supported), so scores across non-English languages are added together.
+    """
+
+    def language_scores(text):
+        text = re.sub(r'https?://\S+|\S+@\S+', ' ', text, flags=re.IGNORECASE)
+        if sum(char.isalpha() for char in text) < 50:
+            return {}
+        return {result.lang: result.prob for result in detect_langs(text.lower())}
+
+    try:
+        scores = language_scores(title + '\n' + description)
+        if sum(prob for lang, prob in scores.items() if lang != 'en') < 0.9:
+            return False
+        return not any(language_scores(text).get('en', 0) >= 0.1
+                       for text in (title, description))
+    except LangDetectException as exc:
+        print(f"Warning: Zenodo language detection failed for {title!r}: "
+              f"{exc}. Keeping this record for review.")
+        return False
+
+
+
+def filter_zenodo_records(records:list, custom_exclusions:dict=None):
+    """Remove unusable metadata, returning retained records and an audit table.
+
+    The raw snapshot is never modified. Missing descriptions are not excluded;
+    they get the NO_DESCRIPTION placeholder. The optional NCI relevance filter
+    is separate from these title and language checks.
+
+    custom_exclusions maps Zenodo record IDs to optional reasons. Built-in
+    checks run first, so their reason is kept when a configured record is
+    already excluded. Configured IDs that are not in the records are ignored.
+    """
+
+    custom_exclusions = {
+        str(record_id).strip(): str(reason or '').strip() or CUSTOM_EXCLUSION_REASON
+        for record_id, reason in (custom_exclusions or {}).items()}
+    retained, excluded, already_excluded = [], [], []
+    for record in records:
+        record_id = str(record.get('id') or '')
+        metadata = record.get('metadata') or {}
+        title = plain_text(metadata.get('title'))
+        description = plain_text(metadata.get('description'))
+        if not title:
+            reason = 'missing_title'
+        elif is_non_english(title, description):
+            reason = 'non_english'
+        else:
+            reason = ''
+        if reason and record_id in custom_exclusions:
+            already_excluded.append(f"{record_id} ({reason})")
+        reason = reason or custom_exclusions.get(record_id, '')
+        if reason:
+            excluded.append({
+                'dataset_source_id': record_id,
+                'dataset_title': clean_newlines(title),
+                'reason': reason,
+            })
+        else:
+            retained.append(record)
+
+    missing_ids = sorted(set(custom_exclusions)
+                         - {str(record.get('id') or '') for record in records})
+    if missing_ids:
+        print(f"Note: Custom Zenodo exclusion IDs not found in the search "
+              f"results: {', '.join(missing_ids)}")
+    if already_excluded:
+        print(f"Note: Custom Zenodo exclusion IDs already excluded by another "
+              f"check: {', '.join(already_excluded)}")
+
+    return retained, pd.DataFrame(excluded, columns=[
+        'dataset_source_id', 'dataset_title', 'reason'])
+
+
+
+def format_release_date(publication_date:str):
+    """Format complete ISO publication dates as MM/DD/YYYY.
+
+    Year-only and year-month dates are left blank instead of guessing the
+    missing month or day."""
+
+    value = (publication_date or '').strip()
+    if not value:
+        return ''
+    date_format = {4: '%Y', 7: '%Y-%m', 10: '%Y-%m-%d'}.get(len(value))
+    if not date_format:
+        raise ValueError(f"Invalid Zenodo publication date: {value!r}")
+    try:
+        date = datetime.strptime(value, date_format)
+    except ValueError as exc:
+        raise ValueError(f"Invalid Zenodo publication date: {value!r}") from exc
+
+    return date.strftime('%m/%d/%Y') if date_format == '%Y-%m-%d' else ''
 
 
 
@@ -425,11 +539,11 @@ def normalize_related_link(identifier:str, scheme:str):
 
     identifier = re.sub(r'\s+', '', identifier or '').rstrip('.,')
     scheme = (scheme or '').lower()
-    if re.match(r'^https?://', identifier, flags=re.IGNORECASE):
-        return identifier
     doi = normalize_doi(identifier)
     if doi:
         return 'https://doi.org/' + doi
+    if re.match(r'^https?://', identifier, flags=re.IGNORECASE):
+        return identifier
     if scheme == 'pmid' and identifier.isdigit():
         return f"https://pubmed.ncbi.nlm.nih.gov/{identifier}/"
     if scheme == 'arxiv' and identifier:
@@ -447,18 +561,38 @@ def get_relation(related:dict):
 
 
 def get_study_links(record:dict):
-    """URLs for the Dryad landing page (if any), then publications, then other
-    related works, separated by ';'. Links to other versions are skipped."""
+    """Link the Dryad landing page, record/concept DOIs and related works.
 
-    links = [get_dryad_link(record)]
-    related_ids = [r for r in (record.get('metadata') or {}).get('related_identifiers') or []
+    Include alternate identifier and publication DOIs before their temporary
+    fields are dropped by packaging. Version-lineage relations are skipped.
+    """
+
+    metadata = record.get('metadata') or {}
+    parent_pids = (record.get('parent') or {}).get('pids') or {}
+    concept_doi = (parent_pids.get('doi') or {}).get('identifier')
+    links = [get_dryad_link(record),
+             normalize_related_link(get_record_doi(record), 'doi'),
+             normalize_related_link(concept_doi, 'doi')]
+    related_ids = [r for r in metadata.get('related_identifiers') or []
                    if get_relation(r) not in VERSION_RELATIONS]
     # Stable sort places publications first
     related_ids.sort(key=lambda r: get_relation(r) not in PUBLICATION_RELATIONS)
     links.extend(normalize_related_link(r.get('identifier'), r.get('scheme'))
                  for r in related_ids)
+    links.extend(normalize_related_link(doi, 'doi')
+                 for doi in get_publication_ids(record)[0])
+    links.extend(normalize_related_link(r.get('identifier'), 'doi')
+                 for r in metadata.get('identifiers') or []
+                 if normalize_doi(r.get('identifier')))
 
-    return ';'.join(link.replace(';', '%3B') for link in unique(links))
+    seen, distinct = set(), []
+    for link in unique(links):
+        doi = normalize_doi(link)
+        key = doi.casefold() if doi else link
+        if key not in seen:
+            seen.add(key)
+            distinct.append(link.replace(';', '%3B'))
+    return ';'.join(distinct)
 
 
 
@@ -773,7 +907,7 @@ def build_zenodo_dataframe(records:list, pmid_map:dict=None,
             'dataset_doc': docs[i] if docs else '',
             'dataset_pmid': ';'.join(pmids),
             'funding_source': ';'.join(core_projects),
-            'release_date': metadata.get('publication_date') or '',
+            'release_date': format_release_date(metadata.get('publication_date')),
             'limitations_for_reuse': format_limitations(record),
             'assay_method': '',
             'study_type': '',
@@ -822,9 +956,10 @@ def gather_zenodo_data(overwrite_intermeds:bool=False):
     raw_json_path = config.ZENODO_RAW_JSON_PATH
     pmid_mapping_path = config.ZENODO_PMID_MAPPING_PATH
     output_csv = config.ZENODO_INTERMED_CSV
+    exclusions_csv = config.ZENODO_EXCLUSIONS_CSV
 
     # Create directories if they don't exist
-    for path in [raw_json_path, pmid_mapping_path, output_csv]:
+    for path in [raw_json_path, pmid_mapping_path, output_csv, exclusions_csv]:
         os.makedirs(os.path.dirname(path), exist_ok=True)
 
     # Load or create raw Zenodo API results intermediate
@@ -851,6 +986,14 @@ def gather_zenodo_data(overwrite_intermeds:bool=False):
         save_json(raw_json_path, records)
 
     print(f"Zenodo records loaded: {len(records)}")
+
+    records, exclusions = filter_zenodo_records(records,
+                                                config.CUSTOM_EXCLUSIONS)
+    exclusions.to_csv(exclusions_csv, index=False, encoding='utf-8')
+    print(f"Quality checks retained {len(records)} records and excluded "
+          f"{len(exclusions)}. Exclusion reasons saved to {exclusions_csv}")
+    for reason, count in exclusions['reason'].value_counts().items():
+        print(f"    {reason}: {count}")
 
     # Optionally keep only NCI-funded or NCI-affiliated datasets
     if config.ZENODO_NCI_RELATED_ONLY:
@@ -879,7 +1022,8 @@ def gather_zenodo_data(overwrite_intermeds:bool=False):
           f"Total Zenodo dataset records:   {len(df)}\n"
           f"Also in the Dryad community:    {(df['study_links'].str.contains('datadryad.org')).sum()}\n"
           f"NCI-funded:                     {df['nci_funded'].sum()}\n"
-          f"NCI-affiliated creators:        {df['nci_affiliated'].sum()}")
+          f"NCI-affiliated creators:        {df['nci_affiliated'].sum()}\n"
+          f"Placeholder descriptions:       {(df['description'] == NO_DESCRIPTION).sum()}\n")
 
     return df
 

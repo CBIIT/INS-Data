@@ -7,11 +7,13 @@ Pytest test suite for the gather_zenodo_data.py module.
 
 import json
 import uuid
+from copy import deepcopy
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
 import requests
+from langdetect.lang_detect_exception import LangDetectException
 
 import config
 from modules.gather_zenodo_data import (
@@ -19,10 +21,12 @@ from modules.gather_zenodo_data import (
     NO_DESCRIPTION,
     build_zenodo_dataframe,
     build_zenodo_session,
+    filter_zenodo_records,
     format_creator_names,
     format_description,
     format_limitations,
     format_related_terms,
+    format_release_date,
     gather_zenodo_data,
     get_nci_core_projects,
     get_pmids_for_dois,
@@ -32,6 +36,7 @@ from modules.gather_zenodo_data import (
     get_zenodo_search_records,
     is_nci_affiliated,
     is_nci_name,
+    is_non_english,
     normalize_related_link,
     wait_for_rate_limit,
 )
@@ -59,7 +64,7 @@ def zenodo_record():
             "description": ("<p>Imaging data from the Caf\u00e9 study.</p>\n"
                             "<p>Don't <script>alert(1)</script>miss "
                             "<a href=\"/records/1\" onclick=\"x()\">this</a>.</p>"),
-            "publication_date": "2025-06",
+            "publication_date": "2025-06-15",
             "creators": [
                 {"person_or_org": {"type": "personal", "name": "Hunt, Brian",
                                    "given_name": "Brian", "family_name": "Hunt"},
@@ -103,7 +108,7 @@ def zenodo_record():
 @pytest.fixture
 def dryad_mirror_record():
     """Record from the Zenodo 'dryad' community with an external Dryad DOI,
-    no description, and an affiliation with a non-US 'National Cancer Institute'."""
+    sparse metadata, and a non-US 'National Cancer Institute' affiliation."""
     return {
         "id": "8044529",
         "parent": {"id": "8044528",
@@ -114,7 +119,8 @@ def dryad_mirror_record():
         "access": {"status": "open", "files": "public"},
         "metadata": {
             "title": "Mouse survival data",
-            "description": "<p><br></p>",
+            "description": "This dataset contains measurements of mouse survival "
+                           "collected during the cancer treatment study.",
             "publication_date": "2023-06-16",
             "creators": [
                 {"person_or_org": {"type": "personal", "name": "Rossi, Anna",
@@ -219,6 +225,22 @@ class TestFormatters:
     def test_missing_description_gets_placeholder(self, description):
         assert format_description(description, "https://zenodo.org") == NO_DESCRIPTION
 
+    @pytest.mark.parametrize("source, expected", [
+        ("2025", ""),
+        ("2025-06", ""),
+        ("2024-02-29", "02/29/2024"),
+        (" 2025-12-08 ", "12/08/2025"),
+        ("", ""),
+        (None, ""),
+    ])
+    def test_release_date_requires_full_date(self, source, expected):
+        assert format_release_date(source) == expected
+
+    @pytest.mark.parametrize("source", ["2025-02-29", "2025-13", "not a date"])
+    def test_invalid_release_date_raises(self, source):
+        with pytest.raises(ValueError, match="Invalid Zenodo publication date"):
+            format_release_date(source)
+
     def test_limitations_access_then_licenses(self, zenodo_record):
         assert format_limitations(zenodo_record) == (
             "Restricted file access;"
@@ -244,6 +266,7 @@ class TestFormatters:
         ("https://doi.org/10.1371/ journal.ppat.1012934.", "doi",
          "https://doi.org/10.1371/journal.ppat.1012934"),
         ("doi:10.1234/abc.", "doi", "https://doi.org/10.1234/abc"),
+        ("http://dx.doi.org/10.1234/abc", "url", "https://doi.org/10.1234/abc"),
         ("41043437", "pmid", "https://pubmed.ncbi.nlm.nih.gov/41043437/"),
         ("arXiv:2101.00001", "arxiv", "https://arxiv.org/abs/2101.00001"),
         ("GSE275329", "other", None),
@@ -253,6 +276,7 @@ class TestFormatters:
 
     def test_study_links_publications_first_versions_skipped(self, zenodo_record):
         assert get_study_links(zenodo_record) == (
+            "https://doi.org/10.5281/zenodo.17000001;"
             "https://doi.org/10.1016/j.ccell.2025.09.005;"
             "https://pubmed.ncbi.nlm.nih.gov/41043437/;"
             "https://doi.org/10.6084/m9.figshare.123;"
@@ -261,7 +285,31 @@ class TestFormatters:
     def test_study_links_dryad_landing_page_first(self, dryad_mirror_record):
         assert get_study_links(dryad_mirror_record) == (
             "https://datadryad.org/dataset/doi:10.5061/dryad.abc123;"
+            "https://doi.org/10.5061/dryad.abc123;"
             "https://doi.org/10.1038/s41586-023-00001-1")
+
+    def test_all_record_concept_and_alternate_dois_are_linked(self, zenodo_record):
+        zenodo_record["parent"]["pids"] = {
+            "doi": {"identifier": "10.5281/zenodo.17000000"}}
+        zenodo_record["metadata"]["identifiers"] = [
+            {"identifier": "10.1234/Study.A", "scheme": "doi"},
+            {"identifier": "http://dx.doi.org/10.1234/study.a", "scheme": "url"},
+            {"identifier": "10.5281/zenodo.17000001", "scheme": "doi"},
+        ]
+        links = get_study_links(zenodo_record).split(";")
+        assert links[:2] == ["https://doi.org/10.5281/zenodo.17000001",
+                             "https://doi.org/10.5281/zenodo.17000000"]
+        assert links[-1] == "https://doi.org/10.1234/Study.A"
+        assert len(links) == 7
+        assert all("https://doi.org/" + doi in links
+                   for doi in get_publication_ids(zenodo_record)[0])
+
+    def test_external_record_doi_is_linked_without_inventing_zenodo_doi(
+            self, zenodo_record):
+        zenodo_record["pids"]["doi"]["identifier"] = "10.2147/CLEP.S464104"
+        links = get_study_links(zenodo_record).split(";")
+        assert links[0] == "https://doi.org/10.2147/CLEP.S464104"
+        assert not any("10.5281/" in link for link in links)
 
     def test_no_dryad_link_for_zenodo_doi_in_dryad_community(self, dryad_mirror_record):
         dryad_mirror_record["pids"]["doi"]["identifier"] = "10.5281/zenodo.8044529"
@@ -283,6 +331,104 @@ class TestFormatters:
         # Dryad DOIs of mirrored records are not publications
         assert get_publication_ids(dryad_mirror_record) == (
             ["10.1038/s41586-023-00001-1"], [])
+
+
+# ============================================================
+# Quality filtering
+# ============================================================
+
+class TestQualityFiltering:
+    @pytest.mark.parametrize("value", [
+        None, "", " \n ", "<p>&nbsp;<br></p>",
+        "<script>hidden text</script><style>body {color: red}</style>",
+    ])
+    def test_missing_title_is_excluded(self, zenodo_record, value):
+        zenodo_record["metadata"]["title"] = value
+        retained, excluded = filter_zenodo_records([zenodo_record])
+        assert retained == []
+        assert excluded["dataset_source_id"].tolist() == ["17000001"]
+        assert excluded["reason"].tolist() == ["missing_title"]
+
+    @pytest.mark.parametrize("value", [None, "<p>&nbsp;<br></p>"])
+    def test_missing_description_is_kept_with_placeholder(self, zenodo_record,
+                                                          value):
+        zenodo_record["metadata"]["description"] = value
+        retained, excluded = filter_zenodo_records([zenodo_record])
+        assert retained == [zenodo_record] and excluded.empty
+        row = build_zenodo_dataframe(retained).iloc[0]
+        assert row["description"] == NO_DESCRIPTION
+
+    @pytest.mark.parametrize("title", [
+        "test", " TEST ", "<p>Test.</p>", "TriosCompass Test Dataset"])
+    def test_test_title_is_kept_without_custom_exclusion(self, zenodo_record, title):
+        zenodo_record["metadata"]["title"] = title
+        retained, excluded = filter_zenodo_records([zenodo_record])
+        assert retained == [zenodo_record] and excluded.empty
+
+    def test_custom_exclusions_use_given_or_default_reason(
+            self, zenodo_record, dryad_mirror_record):
+        retained, excluded = filter_zenodo_records(
+            [zenodo_record, dryad_mirror_record],
+            {17000001: " duplicate_deposit ", " 8044529 ": None})
+        assert retained == []
+        assert excluded[["dataset_source_id", "reason"]].values.tolist() == [
+            ["17000001", "duplicate_deposit"], ["8044529", "custom_exclusion"]]
+
+    def test_missing_or_already_excluded_custom_ids_are_ignored(
+            self, zenodo_record, dryad_mirror_record, capsys):
+        zenodo_record["metadata"]["title"] = ""
+        retained, excluded = filter_zenodo_records(
+            [zenodo_record, dryad_mirror_record],
+            {"17000001": "empty_test_dataset", "99999999": "removed_upstream"})
+        assert retained == [dryad_mirror_record]
+        assert excluded[["dataset_source_id", "reason"]].values.tolist() == [
+            ["17000001", "missing_title"]]
+        output = capsys.readouterr().out
+        assert "not found in the search results: 99999999" in output
+        assert "already excluded by another check: 17000001 (missing_title)" in output
+
+    @pytest.mark.parametrize("title, description", [
+        ("Datos de pacientes con enfermedad de mama",
+         "Este conjunto de datos contiene las mediciones de pacientes con "
+         "enfermedad de mama. Los resultados permiten estudiar la respuesta "
+         "al tratamiento y la supervivencia de los pacientes."),
+        ("AYOLLARDA ONKOLOGIK KASALLIKLARNING KELIB CHIQISHI VA DAVOLASH BOSQICHLARI",
+         "Ushbu maqolada ayollarda uchraydigan asosiy onkologik kasalliklar, "
+         "ularning kelib chiqishiga ta'sir etuvchi omillar, dastlabki belgilari, "
+         "tashxis qo'yish usullari, davolash yo'nalishlari va profilaktikasi "
+         "yoritiladi."),
+    ])
+    def test_non_english_text_is_excluded(self, zenodo_record, title, description):
+        zenodo_record["metadata"].update(title=title, description=description)
+        retained, excluded = filter_zenodo_records([zenodo_record])
+        assert retained == []
+        assert excluded["reason"].tolist() == ["non_english"]
+
+    def test_english_metadata_is_kept_despite_foreign_language_label(
+            self, zenodo_record):
+        zenodo_record["metadata"]["languages"] = [{"id": "spa"}]
+        retained, excluded = filter_zenodo_records([zenodo_record])
+        assert retained == [zenodo_record]
+        assert excluded.empty
+
+    def test_short_and_mixed_language_text_is_kept(self):
+        assert not is_non_english("BRCA1", "RNA-seq")
+        assert not is_non_english(
+            "Clinical measurements from patients receiving treatment for breast cancer",
+            "Ce jeu de donnees contient les mesures des patientes atteintes "
+            "du cancer du sein. Les resultats permettent de comparer les "
+            "traitements et la survie des patientes. " * 4)
+
+    def test_uncertain_language_and_detector_failure_keep_record(self, capsys):
+        text = "Clinical measurements from patients receiving treatment for breast cancer"
+        with patch("modules.gather_zenodo_data.detect_langs",
+                   return_value=[MagicMock(lang="en", prob=0.2),
+                                 MagicMock(lang="de", prob=0.8)]):
+            assert not is_non_english(text, text)
+        with patch("modules.gather_zenodo_data.detect_langs",
+                   side_effect=LangDetectException(0, "No features in text")):
+            assert not is_non_english(text, text)
+        assert "Keeping this record for review" in capsys.readouterr().out
 
 
 # ============================================================
@@ -447,8 +593,7 @@ class TestBuildZenodoDataframe:
         assert row["dataset_pmid"] == "41043437;40000000"
         assert row["dataset_doc"] == "DCB"
         assert row["program_id"] == "omf"
-        # Partial dates are kept as published
-        assert row["release_date"] == "2025-06"
+        assert row["release_date"] == "06/15/2025"
         assert row["primary_disease"] == "Not Reported"
         assert row["related_terms"] == "T cells;Sarcoma;Mouse"
         assert row["limitations_for_reuse"].startswith("Restricted file access")
@@ -468,7 +613,7 @@ class TestBuildZenodoDataframe:
 
     def test_sparse_record_gets_blank_values(self, dryad_mirror_record):
         row = build_zenodo_dataframe([dryad_mirror_record]).iloc[0]
-        assert row["description"] == NO_DESCRIPTION
+        assert row["description"] == dryad_mirror_record["metadata"]["description"]
         assert row["funding_source"] == ""
         assert row["dataset_pmid"] == ""
         assert row["limitations_for_reuse"] == ""
@@ -491,10 +636,12 @@ class TestGatherZenodoData:
             "ZENODO_RAW_JSON_PATH": str(tmp_path / "raw.json"),
             "ZENODO_PMID_MAPPING_PATH": str(tmp_path / "pmids.csv"),
             "ZENODO_INTERMED_CSV": str(tmp_path / "zenodo_datasets.csv"),
+            "ZENODO_EXCLUSIONS_CSV": str(tmp_path / "excluded.csv"),
             "PROJECTS_INTERMED_PATH": str(tmp_path / "missing_project.csv"),
             "PROGRAMS_INTERMED_PATH": str(tmp_path / "missing_program.csv"),
         }
-        with patch.multiple(config, **paths):
+        with patch.multiple(config, **paths), \
+             patch.object(config, "CUSTOM_EXCLUSIONS", {}):
             yield paths
 
     @pytest.mark.parametrize("token, per_page", [
@@ -564,8 +711,58 @@ class TestGatherZenodoData:
 
         assert df["dataset_source_id"].tolist() == ["17000001"]
 
+    def test_custom_exclusions_from_config(self, zenodo_config, zenodo_record,
+                                           dryad_mirror_record):
+        with open(zenodo_config["ZENODO_RAW_JSON_PATH"], "w", encoding="utf-8") as f:
+            json.dump([zenodo_record, dryad_mirror_record], f)
+
+        with patch.object(config, "CUSTOM_EXCLUSIONS",
+                          {"8044529": "duplicate_of_dryad"}), \
+             patch("modules.gather_zenodo_data.get_pmids_for_dois", return_value={}):
+            df = gather_zenodo_data()
+
+        assert df["dataset_source_id"].tolist() == ["17000001"]
+        excluded = pd.read_csv(zenodo_config["ZENODO_EXCLUSIONS_CSV"], dtype=str)
+        assert excluded[["dataset_source_id", "reason"]].values.tolist() == [
+            ["8044529", "duplicate_of_dryad"]]
+
+    def test_filters_cached_records_before_enrichment_and_preserves_raw(
+            self, zenodo_config, zenodo_record):
+        test_deposit = deepcopy(zenodo_record)
+        test_deposit["id"] = "17000002"
+        test_deposit["metadata"]["title"] = "test"
+        test_deposit["metadata"]["related_identifiers"][2]["identifier"] = "10.1234/excluded"
+        raw_records = [test_deposit, zenodo_record]
+        with open(zenodo_config["ZENODO_RAW_JSON_PATH"], "w", encoding="utf-8") as f:
+            json.dump(raw_records, f)
+        with patch.object(config, "CUSTOM_EXCLUSIONS",
+                          {"17000002": "empty_test_dataset"}), \
+             patch("modules.gather_zenodo_data.get_pmids_for_dois",
+                   return_value={}) as mock_pmids:
+            df = gather_zenodo_data()
+        assert df["dataset_source_id"].tolist() == ["17000001"]
+        assert mock_pmids.call_args.args[0] == ["10.1016/j.ccell.2025.09.005"]
+        excluded = pd.read_csv(zenodo_config["ZENODO_EXCLUSIONS_CSV"], dtype=str)
+        assert excluded[["dataset_source_id", "reason"]].values.tolist() == [
+            ["17000002", "empty_test_dataset"]]
+        with open(zenodo_config["ZENODO_RAW_JSON_PATH"], encoding="utf-8") as f:
+            assert json.load(f) == raw_records
+
+    def test_all_records_excluded_saves_empty_output(self, zenodo_config,
+                                                    zenodo_record):
+        zenodo_record["metadata"]["title"] = ""
+        with open(zenodo_config["ZENODO_RAW_JSON_PATH"], "w", encoding="utf-8") as f:
+            json.dump([zenodo_record], f)
+        with patch("modules.gather_zenodo_data.get_pmids_for_dois", return_value={}):
+            df = gather_zenodo_data()
+        saved = pd.read_csv(zenodo_config["ZENODO_INTERMED_CSV"])
+        assert df.empty and saved.empty
+        assert list(saved.columns[:len(DATASET_COLUMNS)]) == DATASET_COLUMNS
+
     def test_packaged_output(self, zenodo_record, dryad_mirror_record, tmp_path):
         """Zenodo records pass through packaging as INS dataset nodes."""
+        dryad_mirror_record["metadata"]["description"] = None
+        dryad_mirror_record["metadata"]["publication_date"] = "2023-06"
         intermed_csv = str(tmp_path / "zenodo_datasets.csv")
         build_zenodo_dataframe([zenodo_record, dryad_mirror_record]).to_csv(
             intermed_csv, index=False)
@@ -583,8 +780,9 @@ class TestGatherZenodoData:
         assert packaged.loc[0, "dataset_title"] == "Tumor imaging collection"
         assert packaged.loc[0, "description"].startswith(
             "<p>Imaging data from the Caf&#233; study.</p>")
-        assert packaged.loc[0, "release_date"] == "2025-06"
+        assert packaged["release_date"].tolist() == ["06/15/2025", ""]
         assert packaged.loc[1, "description"] == NO_DESCRIPTION
+        assert "https://doi.org/10.5281/zenodo.17000001" in packaged.loc[0, "study_links"]
         assert "nci_funded" not in packaged.columns
         assert "record_doi" not in packaged.columns
 
