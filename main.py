@@ -38,9 +38,6 @@ from modules.build_program_project_stats import build_program_project_stats
 from modules.gather_publication_data import gather_publication_data
 from modules.gather_geo_data import gather_geo_data
 from modules.gather_sra_data import gather_sra_data
-from modules.gather_cedcd_data import gather_cedcd_data
-from modules.gather_dryad_data import gather_dryad_data
-from modules.gather_ctd2_data import gather_ctd2_data
 from modules.package_output_data import package_output_data
 from modules.build_validation_file import build_validation_file
 
@@ -78,11 +75,15 @@ def main():
 
     # OPTIONAL STEP: CEDCD DATASETS
     # Process and save CEDCD cohort data
-    # gather_cedcd_data()
+    # If needed, update/run/curate `modules/gather_cedcd_data.py` independently
 
     # OPTIONAL STEP: DRYAD DATASETS
     # Gather, process, and save Dryad dataset data
-    # gather_dryad_data(overwrite_intermeds=False)
+    # If needed, update/run/curate `modules/gather_dryad_data.py` independently
+
+    # OPTIONAL STEP: ZENODO DATASETS
+    # Gather, process, and save Zenodo dataset data
+    # If needed, update/run/curate `modules/gather_zenodo_data.py` independently
 
     # OPTIONAL STEP: CTD^2 DATASETS AND FILES
     # Process, map, and save CTD^2 datasets and files. Unlikely to change often.

@@ -67,6 +67,7 @@ The workflow is supported by additional, independent steps run as needed:
 - [Process CTD^2 Datasets](#process-ctd2-datasets)
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
 - [Gather TCIA Datasets](#gather-tcia-datasets)
+- [Gather Zenodo Datasets](#gather-zenodo-datasets)
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
 - [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
@@ -454,6 +455,62 @@ which also processes other sources with intermediates. The load file is
 blank. To review a load, filter **Datasets & Cohorts → Data Resource → TCIA** in
 INS, compare the count to the snapshot, and spot-check a Collection and an Analysis
 Result on both the preview card and detail page.
+
+## Gather Zenodo Datasets
+
+**This step gathers dataset metadata from [Zenodo](https://zenodo.org/), a general-purpose research repository, using the [Zenodo Records API](https://developers.zenodo.org/#records). It takes no input files. The search is set in `config.py` to records of resource type Dataset that match the exact phrase `"National Cancer Institute"`**
+
+### Zenodo Dataset Workflow
+
+All Zenodo dataset processing is handled within the `gather_zenodo_data.py` module and can be run as an independent process, followed by packaging, with the commands:
+
+```bash
+python -m modules.gather_zenodo_data
+python -m modules.package_output_data
+```
+
+1. **Search the Zenodo API**
+    - Pages through `https://zenodo.org/api/records` (`ZENODO_SEARCH_QUERY`, `ZENODO_RESOURCE_TYPE`, and `ZENODO_SORT` in `config.py`). Only the latest version of each record is returned.
+    - Records are requested in Zenodo's native InvenioRDM JSON format (`Accept: application/vnd.inveniordm.v1+json`). Unlike the documented legacy format, it includes structured creator names, ROR IDs for affiliations and funders, license titles, and award numbers.
+    - No key is required. Anonymous requests are limited to 25 records per page; an optional `ZENODO_API_TOKEN` in `.env` raises this to 100 (see [How to Use this Repository](#how-to-use-this-repository)). Requests are retried on connection errors, rate limiting (HTTP 429), and server errors, and pause when Zenodo's rate limit is used up.
+    - Saves the raw API results as `zenodo_search_results.json` in the versioned intermediate directory (`data/01_intermediate/zenodo/{ZENODO_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `ZENODO_VERSION` in `config.py` to gather a fresh copy.
+
+2. **Map related publications to PMIDs**
+    - Uses related identifiers with a publication relation (`IsSupplementTo`, `IsPublishedIn`, `IsDescribedBy`, `IsDocumentedBy`, `IsCitedBy`, `IsReferencedBy`), unless Zenodo types them as a non-publication such as a dataset. PubMed IDs and PubMed links are used directly.
+    - Publication DOIs are searched in PubMed with NCBI E-utilities, and a PMID is kept only when the DOI matches exactly one PubMed record. A record DOI registered outside Zenodo and Dryad is also searched, since depositors sometimes reuse the article DOI.
+    - Saves the lookups as `zenodo_pmid_mapping.csv` so later runs search only new DOIs.
+
+3. **Link to NCI funding and DOCs**
+    - Extracts NCI core project IDs from the award numbers of structured Zenodo funding entries (e.g. `5R01CA237037-05` becomes `R01CA237037`) and uses them as `funding_source`. The rules match Dryad: awards with CA institute codes are kept whichever funder was entered, and intramural `ZI*` awards are kept only when the funder is NCI. Grant numbers mentioned only in descriptions are not used. The original funders and awards are kept in the `funders_raw` column of the intermediate file.
+    - Links core projects to INS projects, programs, and DOCs to fill `dataset_doc` when the project and program intermediates exist.
+
+4. **Flag NCI-related datasets**
+    - The phrase search also matches records that only mention NCI and records from non-US institutes with the same name (e.g. in Italy, Egypt, or Thailand). All search results are kept by default.
+    - The intermediate file flags `nci_funded` (an NCI funder, matched by ROR `040gcmg81` or name, or an NCI core project) and `nci_affiliated` (a creator affiliated with NCI, matched by ROR or name). Name matches exclude non-US institutes listed in `NON_US_NCI_PATTERN` in `gather_zenodo_data.py`.
+    - Set `ZENODO_NCI_RELATED_ONLY = True` in `config.py` to keep only datasets that are NCI-funded or NCI-affiliated.
+
+5. **Map to the INS dataset data model**
+
+    | INS field(s) | Zenodo mapping |
+    |---|---|
+    | `dataset_source_id`, `dataset_source_url` | Zenodo record ID and record page (`https://zenodo.org/records/{id}`) of the latest version. |
+    | `dataset_uuid` | Deterministic UUID5 of `Zenodo\|\|<concept record ID>` in the namespace shared with other INS datasets. All versions of a record share the concept ID, so the UUID does not change when a new version is published. |
+    | `dataset_title`, `description` | Title and description. The description keeps text, lists, tables, and links (relative links resolve against Zenodo). Non-ASCII characters and apostrophes are stored as HTML codes so they survive packaging. Records without a description get `No description for this dataset was provided within source: Zenodo`. |
+    | `PI_name` | All creators in order as `First Last`; organizations as written. |
+    | `release_date` | Publication date as published. Most are `YYYY-MM-DD`, but some are only `YYYY-MM` or `YYYY`. |
+    | `limitations_for_reuse` | For records that are not open, an access note first (`Restricted file access` or `Embargoed file access until {date}`), then license titles. Restricted and embargoed records are kept. |
+    | `study_links` | For Zenodo copies of Dryad datasets (in the Zenodo `dryad` community with a Dryad DOI), the Dryad landing page (`https://datadryad.org/dataset/doi:{DOI}`) first. Then related identifiers as URLs, with publications first. Links to other versions of the record and identifiers that cannot be linked (e.g. bare GEO accessions) are skipped. |
+    | `dataset_pmid`, `funding_source`, `dataset_doc` | See steps 2 and 3. |
+    | `related_terms` | Keywords and subjects, deduplicated. |
+    | `primary_disease` | `Not Reported`. |
+
+    `GPA`, `assay_method`, `study_type`, `participant_count`, `sample_count`, `related_genes`, and `related_diseases` are left blank.
+
+6. **Save intermediate output**
+    - Saves the processed data as `zenodo_datasets.csv` in the intermediate data directory. Extra troubleshooting columns (`program_id`, `record_doi`, `concept_record_id`, `access_status`, `communities`, `publication_dois`, `nci_funded`, `nci_affiliated`, and `funders_raw`) are removed during packaging.
+    - Final packaging writes `zenodo_datasets.tsv` to `data/02_output/zenodo/{ZENODO_VERSION}/`.
+
+**Overlap with Dryad:** Zenodo hosts copies of Dryad datasets under their original Dryad DOI (86 in the 2026-12-08 snapshot). These are kept as Zenodo datasets and link to their Dryad landing page. A dataset can also appear in the [Dryad gather](#gather-dryad-datasets) if it matches that search.
 
 ## Gather dbGaP Datasets
 
@@ -972,6 +1029,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     - NOTE: Because `.env` is listed in `.gitignore`, this file will not be added to GitHub.
     - **Never commit API keys to GitHub. Keep them on your local.**
     - Failure to add a valid API key here will triple the time required for the PubMed API data gathering process.
+    - Optional: To gather [Zenodo datasets](#gather-zenodo-datasets) with 100 records per page instead of 25, add a [Zenodo personal access token](https://zenodo.org/account/settings/applications/) as `ZENODO_API_TOKEN = <token>`. Zenodo datasets can be gathered without a token.
 
 6. **Add or update the input CSV from CEDCD (optional)**
     - Reach out to the Cancer Epidemiology Descriptive Cohort Database ([CEDCD](https://cedcd.nci.nih.gov/)) team to ask if an updated CSV is available
@@ -1058,6 +1116,12 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     ```
 
     - Project and program intermediates are used to map DOCs when available; the Dryad search itself requires no input files. See [Gather Dryad Datasets](#gather-dryad-datasets) for details.
+    - **Zenodo**: Update `ZENODO_VERSION` in `config.py` to gather a fresh API snapshot, then run the Zenodo gatherer and package its intermediate output. As with Dryad, existing raw results and the PMID cache are reused when the version is unchanged. See [Gather Zenodo Datasets](#gather-zenodo-datasets) for details.
+
+    ```bash
+    python -m modules.gather_zenodo_data
+    python -m modules.package_output_data
+    ```
 
 12. **Check URL health before loading (optional)**
     - Review `URL_HEALTH_TARGETS` in `config.py` and run the URL health check against the packaged outputs:
@@ -1102,7 +1166,7 @@ pytest tests/test_gather_project_data.py -v
 
 ### Live API Smoke Tests
 
-Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA, Dryad) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
+Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA, Dryad, Zenodo) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
 
 To run only the live API tests:
 

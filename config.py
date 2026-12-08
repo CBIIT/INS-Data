@@ -33,6 +33,10 @@ DRYAD_VERSION = "2026-12-03"        # <-- CHANGE VERSION HERE
 # Date of the TCIA / DataCite API snapshot
 TCIA_VERSION = "2026-12-03"         # <-- CHANGE VERSION HERE
 
+# Version of Zenodo API search results (date gathered). Raw results are reused
+# for the same version. Set a new date to gather fresh results from the API
+ZENODO_VERSION = "2026-12-08"       # <-- CHANGE VERSION HERE
+
 # Version of CTD^2 datasets. Not expected to change
 CTD2_VERSION = "2025-12-01"
 
@@ -554,6 +558,23 @@ COLUMN_CONFIGS = {
                            'related_diseases', 'related_terms'],
         'int_cols': ['participant_count', 'sample_count'],
     },
+    'zenodo_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {col: col for col in (
+            'type', 'dataset_uuid', 'dataset_source_repo', 'dataset_title',
+            'description', 'dataset_source_id', 'dataset_source_url', 'PI_name',
+            'GPA', 'dataset_doc', 'dataset_pmid', 'funding_source', 'release_date',
+            'limitations_for_reuse', 'assay_method', 'study_type', 'primary_disease',
+            'participant_count', 'sample_count', 'study_links', 'related_genes',
+            'related_diseases', 'related_terms',
+        )},
+        'list_like_cols': ['PI_name', 'dataset_doc', 'dataset_pmid',
+                           'funding_source', 'limitations_for_reuse',
+                           'study_links', 'related_terms'],
+        # Descriptions keep sanitized HTML like Dryad and TCIA
+        'html_tag_cols': ['dataset_title'],
+    },
     'cedcd_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -979,6 +1000,41 @@ TCIA_OUTPUT_PATH = OUTPUT_DIR + "tcia/" + TCIA_VERSION + "/tcia_datasets.tsv"
 TCIA_API_ERRORS = "reports/tcia/" + TCIA_VERSION + "/api_errors.csv"
 
 
+# ZENODO
+
+# Zenodo Records API search. No input file is needed; the search is fully defined here
+ZENODO_API_URL = "https://zenodo.org/api/records"
+ZENODO_SEARCH_QUERY = '"National Cancer Institute"'    # Exact phrase search
+ZENODO_RESOURCE_TYPE = "dataset"
+ZENODO_SORT = "mostrecent"                             # Stable order while paging
+
+# Anonymous requests allow 25 records per page. An optional ZENODO_API_TOKEN
+# in .env is sent as a Bearer token and allows 100 records per page
+ZENODO_PER_PAGE = 25
+ZENODO_PER_PAGE_WITH_TOKEN = 100
+
+# The phrase search also matches non-US institutes with similar names. Set True
+# to keep only datasets with an NCI funder or NCI award number, or a creator
+# affiliated with the US National Cancer Institute
+ZENODO_NCI_RELATED_ONLY = False
+ZENODO_NCI_ROR = "040gcmg81"     # National Cancer Institute. Zenodo omits https://ror.org/
+
+# Descriptive User-Agent sent with every Zenodo request
+ZENODO_USER_AGENT = ("INS-Data/2.x "
+                     "(Cancer dataset gathering for NIH/NCI; "
+                     "+https://github.com/CBIIT/INS-Data)")
+
+# Zenodo intermediates
+ZENODO_INTERMED_DIR = INTERMED_DIR + "zenodo/" + ZENODO_VERSION + "/"
+ZENODO_RAW_JSON_PATH = ZENODO_INTERMED_DIR + "zenodo_search_results.json"
+ZENODO_PMID_MAPPING_PATH = ZENODO_INTERMED_DIR + "zenodo_pmid_mapping.csv"
+ZENODO_INTERMED_CSV = ZENODO_INTERMED_DIR + "zenodo_datasets.csv"
+
+# Zenodo outputs
+ZENODO_OUTPUT_DIR = OUTPUT_DIR + "zenodo/" + ZENODO_VERSION + "/"
+ZENODO_OUTPUT_PATH = ZENODO_OUTPUT_DIR + "zenodo_datasets.tsv"
+
+
 # CTD^2
 
 # CTD^2 inputs
@@ -1068,6 +1124,7 @@ URL_HEALTH_TARGETS = {
     # CEDCD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DRYAD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # TCIA_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # ZENODO_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CTD2_DATASET_OUTPUT_PATH: ['study_links'],
     # RESOURCES_OUTPUT_PATH: ['resource_source_url'],
     # URLs within files with many redundant, templated URLs are omitted by default

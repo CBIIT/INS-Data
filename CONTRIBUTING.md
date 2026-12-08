@@ -20,7 +20,7 @@ NCBI_EMAIL=your-email@example.com
 NCBI_API_KEY=your-api-key-here
 ```
 
-Get an API key from [NCBI](https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/). See the [README](README.md#how-to-use-this-repository) for full prerequisites including the Qualtrics CSV and iCite database download.
+Get an API key from [NCBI](https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/). An optional `ZENODO_API_TOKEN` speeds up the Zenodo dataset gatherer (see `.env.example`). See the [README](README.md#how-to-use-this-repository) for full prerequisites including the Qualtrics CSV and iCite database download.
 
 ## Running Tests
 

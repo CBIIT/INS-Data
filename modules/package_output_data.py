@@ -28,6 +28,7 @@ DATASET_TYPES = {'dbgap_dataset',
                  'cedcd_dataset',
                  'dryad_dataset',
                  'tcia_dataset',
+                 'zenodo_dataset',
                  'ctd2_dataset',
                  'dceg_dataset',
                  'nih_figshare_dataset',
@@ -989,27 +990,6 @@ def package_dryad_datasets(df_dryad_datasets, column_configs):
     return df_dryad_datasets_output
 
 
- 
-def package_dryad_datasets(df_dryad_datasets, column_configs):
-    """Package Dryad Datasets data for INS loading."""
-
-    print(f"---\nFinalizing TSV for Dryad Datasets data...") 
-
-    # Standardize and validate data
-    df_dryad_datasets_output = standardize_data(df_dryad_datasets, column_configs, 
-                                        datatype='dryad_dataset')
-
-    # Export as TSV
-    output_filepath = config.DRYAD_OUTPUT_PATH
-    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-    df_dryad_datasets_output.to_csv(output_filepath, sep='\t', index=False, 
-                                    encoding='utf-8')
-
-    print(f"Done! Final Dryad Datasets data saved as {output_filepath}.")
-
-    return df_dryad_datasets_output
-
-
 
 def package_tcia_datasets(df_tcia_datasets, column_configs):
     """Write the gathered TCIA catalog as INS dataset nodes."""
@@ -1018,6 +998,27 @@ def package_tcia_datasets(df_tcia_datasets, column_configs):
     df.to_csv(config.TCIA_OUTPUT_PATH, sep='\t', index=False, encoding='utf-8')
     print(f"Packaged {len(df)} TCIA datasets: {config.TCIA_OUTPUT_PATH}")
     return df
+
+
+
+def package_zenodo_datasets(df_zenodo_datasets, column_configs):
+    """Package Zenodo Datasets data for INS loading."""
+
+    print(f"---\nFinalizing TSV for Zenodo Datasets data...")
+
+    # Standardize and validate data
+    df_zenodo_datasets_output = standardize_data(df_zenodo_datasets, column_configs,
+                                                 datatype='zenodo_dataset')
+
+    # Export as TSV
+    output_filepath = config.ZENODO_OUTPUT_PATH
+    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
+    df_zenodo_datasets_output.to_csv(output_filepath, sep='\t', index=False,
+                                     encoding='utf-8')
+
+    print(f"Done! Final Zenodo Datasets data saved as {output_filepath}.")
+
+    return df_zenodo_datasets_output
 
 
 def package_dceg_datasets(df_dceg_datasets, column_configs):
@@ -1664,6 +1665,16 @@ def package_output_data():
         dryad_datasets_exist = False
         print(f"No Dryad Datasets file found.")
 
+    # Load Zenodo datasets data
+    # Read as text to keep numeric record IDs and partial release dates as-is
+    if os.path.exists(config.ZENODO_INTERMED_CSV):
+        zenodo_datasets_exist = True
+        df_zenodo_datasets = pd.read_csv(config.ZENODO_INTERMED_CSV, dtype=str)
+        print(f"Loaded Zenodo Datasets file from {config.ZENODO_INTERMED_CSV}")
+    else:
+        zenodo_datasets_exist = False
+        print(f"No Zenodo Datasets file found.")
+
     # Load DCEG Cohorts curated data
     if os.path.exists(config.DCEG_CURATED_INTERMED_PATH):
         dceg_datasets_exist = True
@@ -1794,6 +1805,9 @@ def package_output_data():
     if tcia_datasets_exist:
         package_tcia_datasets(pd.read_csv(config.TCIA_INTERMED_CSV),
                               column_configs)
+    if zenodo_datasets_exist:
+        df_zenodo_datasets_out = package_zenodo_datasets(df_zenodo_datasets,
+                                                         column_configs)
     if dceg_datasets_exist:
         df_dceg_datasets_out = package_dceg_datasets(df_dceg_datasets, column_configs)
     if nih_figshare_datasets_exist:
@@ -1834,6 +1848,7 @@ def package_output_data():
         (cedcd_datasets_exist, 'cedcd_dataset', config.CEDCD_OUTPUT_PATH),
         (dryad_datasets_exist, 'dryad_dataset', config.DRYAD_OUTPUT_PATH),
         (tcia_datasets_exist, 'tcia_dataset', config.TCIA_OUTPUT_PATH),
+        (zenodo_datasets_exist, 'zenodo_dataset', config.ZENODO_OUTPUT_PATH),
         (dceg_datasets_exist, 'dceg_dataset', config.DCEG_OUTPUT_PATH),
         (nih_figshare_datasets_exist, 'nih_figshare_dataset',
          config.NIH_FIGSHARE_OUTPUT_PATH),
