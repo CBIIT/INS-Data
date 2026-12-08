@@ -473,7 +473,7 @@ python -m modules.package_output_data
     - Pages through `https://zenodo.org/api/records` (`ZENODO_SEARCH_QUERY`, `ZENODO_RESOURCE_TYPE`, and `ZENODO_SORT` in `config.py`). Only the latest version of each record is returned.
     - Records are requested in Zenodo's native InvenioRDM JSON format (`Accept: application/vnd.inveniordm.v1+json`). Unlike the documented legacy format, it includes structured creator names, ROR IDs for affiliations and funders, license titles, and award numbers.
     - No key is required. Anonymous requests are limited to 25 records per page; an optional `ZENODO_API_TOKEN` in `.env` raises this to 100 (see [How to Use this Repository](#how-to-use-this-repository)). Requests are retried on connection errors, rate limiting (HTTP 429), and server errors, and pause when Zenodo's rate limit is used up.
-    - Saves the raw API results as `zenodo_search_results.json` in the versioned intermediate directory (`data/01_intermediate/zenodo/{ZENODO_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `ZENODO_VERSION` in `config.py` to gather a fresh copy.
+    - Saves the raw API results as `zenodo_search_results.json` in the versioned intermediate directory (`data/01_intermediate/zenodo/{ZENODO_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `ZENODO_VERSION` in `config.py` to gather a fresh copy. Due to large filesize, `zenodo_search_results.json` is included in `.gitignore`
 
 2. **Exclude unusable metadata**
     - Drops records whose title has no visible text (including whitespace-only or empty HTML). Titles such as `test` are not automatically excluded; exclude individual test deposits by record ID in `CUSTOM_EXCLUSIONS`.
