@@ -64,6 +64,7 @@ The workflow is supported by additional, independent steps run as needed:
 
 - [Process CEDCD Cohorts](#gather-cedcd-datasets)
 - [Gather Dryad Datasets](#gather-dryad-datasets)
+- [Gather Harvard Dataverse Datasets](#gather-harvard-dataverse-datasets)
 - [Process CTD^2 Datasets](#process-ctd2-datasets)
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
 - [Gather TCIA Datasets](#gather-tcia-datasets)
@@ -398,6 +399,57 @@ python modules/gather_dryad_data
 5. **Save intermediate output**
     - Saves the processed data as `dryad_datasets.csv` in the intermediate data directory. Extra troubleshooting columns (e.g. `funders_raw`, `nci_funded`) are removed during packaging.
     - Final packaging writes `dryad_datasets.tsv` to `data/02_output/dryad/{DRYAD_VERSION}/`.
+
+## Gather Harvard Dataverse Datasets
+
+This optional workflow gathers published dataset metadata from the
+[Harvard Dataverse](https://dataverse.harvard.edu/) API. No input file is used - the default [API search](https://dataverse.harvard.edu/api/v1/search?q=%22National%20Cancer%20Institute%22&type=dataset&subtree=harvard&sort=score&order=desc)
+matches the exact phrase `"National Cancer Institute"` in the Harvard collection and its
+children, filtered by datasets. Results includes metadata Harvard harvests from
+external repositories.
+Dataverse's dataset type can also include data-management/sharing plans, protocols,
+and separately registered dataset versions; review these for INS relevance before loading.
+
+```bash
+python modules/gather_dataverse_data.py
+python modules/package_output_data.py
+```
+
+Set `DATAVERSE_SEARCH_PARAMS` and the snapshot date `DATAVERSE_VERSION` in `config.py`.
+Use a **new version** to refresh the APIs or change the search. The gatherer pages through
+the [Search API](https://guides.dataverse.org/en/latest/api/search.html), then requests the
+latest published version from the [Native API](https://guides.dataverse.org/en/latest/api/native-api.html)
+by numeric entity ID, without requesting file metadata. It checks the persistent ID and
+version against the search hit. Incomplete pages, repeated entity IDs, or a version that
+changed mid-gather stop the run rather than produce a partial CSV.
+
+Under `data/01_intermediate/dataverse/<version>/`, `dataverse_search_results.json` and
+`published_versions/` cache the search and individual detail responses locally (git-ignored).
+A rerun resumes missing detail requests; completed snapshots need no Dataverse calls.
+The gatherer is independent of the other dataset gatherers and prints progress for
+searching, published metadata validation, formatting, PubMed/DOC enrichment, and saving.
+`dataverse_pmid_mapping.csv` saves article DOI lookups (`doi`, `pmid`, `pubmed_matches`) so later
+runs search only new DOIs. A PMID is kept only when the DOI matches one PubMed record that lists
+the same DOI. DOIs whose PubMed search fails are not saved and are searched again on the next run.
+The gather produces `dataverse_datasets.csv`; normal packaging writes the INS TSV to
+`data/02_output/dataverse/<version>/dataverse_datasets.tsv`. Intermediate-only columns
+identify the source collection, selected entity/version, duplicate entities, article DOIs
+submitted for lookup, and mapped programs.
+
+| INS field(s) | Dataverse mapping |
+|---|---|
+| `dataset_source_repo`, `dataset_source_id`, `dataset_source_url` | `Dataverse`; bare DOI as published, or `hdl:` plus the full Handle; the source's DOI or Handle resolver URL. Preserve version suffixes that are part of the deposited DOI. |
+| `dataset_uuid` | UUID5 in the shared INS namespace, named `Dataverse\|\|<persistent ID>` including `doi:` or `hdl:`. DOIs are lowercased for identity only. For multiple Harvard entities with one PID, keep the most recently updated entity (higher entity ID breaks ties) and list the others in `duplicate_entity_ids`. |
+| `dataset_title`, `description`, `PI_name` | Citation title, sanitized rich-text descriptions, and author names as supplied, including organizations. Search metadata is a fallback. Missing descriptions get a Dataverse-specific placeholder. |
+| `release_date` | Complete publication date or, failing that, a complete source distribution date, formatted `MM/DD/YYYY`. Production, deposit, and harvest timestamps are not substituted. |
+| `limitations_for_reuse` | Reported license, terms of use/access, restrictions, conditions, and citation requirements. Missing terms are not evidence of open access. |
+| `dataset_pmid`, `study_links` | Related publication identifiers, PubMed links, and explicitly labeled PMIDs; article DOIs without direct PMIDs are resolved through PubMed only on a single result with a matching DOI. The dataset DOI is not searched. Links also include URLs from related materials, related datasets, alternative URLs, and data sources. |
+| `funding_source`, `dataset_doc` | NCI core projects from structured grant numbers, using the Zenodo award rules. Local INS project/program intermediates supply DOCs when available; unmatched DOCs stay blank. |
+| `related_terms`, `study_type`, `assay_method` | Subjects, keywords, topics, kinds of data, and CAFE dataset terms; explicit biomedical study design or social-science time method; reported assay technologies and measurements. |
+
+`primary_disease` is `Not Reported`; `GPA`, gene/disease lists, and participant/sample
+counts are left blank rather than inferred. In particular, a file count or target sample
+size is not an observed sample count.
 
 ## Gather TCIA Datasets
 
@@ -1174,7 +1226,7 @@ pytest tests/test_gather_project_data.py -v
 
 ### Live API Smoke Tests
 
-Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA, Dryad, Zenodo) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
+Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA, Dryad, Zenodo, Harvard Dataverse) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
 
 To run only the live API tests:
 
