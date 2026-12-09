@@ -10,11 +10,10 @@ from modules import gather_dataverse_data as dv
 from modules.package_output_data import package_output_data
 
 
-def hit(entity, pid, updated='2024-01-01T00:00:00Z'):
-    resolver = 'https://doi.org/' if pid.startswith('doi:') else 'https://hdl.handle.net/'
+def hit(entity, pid):
     return {'entity_id': entity, 'global_id': pid, 'type': 'dataset', 'versionState': 'RELEASED',
-            'versionId': entity * 10, 'updatedAt': updated, 'identifier_of_dataverse': 'harvard',
-            'name': f'Study {entity}', 'url': resolver + pid.split(':', 1)[1]}
+            'versionId': entity * 10, 'identifier_of_dataverse': 'harvard',
+            'name': f'Study {entity}', 'url': 'https://doi.org/' + pid.split(':', 1)[1]}
 
 
 def page(start, items, total):
@@ -39,10 +38,9 @@ def version(h):
 
 def test_gather_resume_enrich_and_package(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    old = hit(2, 'doi:10.1234/Study', '2020-02-01T00:00:00Z')
-    newest = hit(1, 'doi:10.1234/STUDY')
-    handle = hit(3, 'hdl:1902.5/1234')
-    versions = {h['entity_id']: version(h) for h in (old, newest, handle)}
+    study = hit(1, 'doi:10.1234/STUDY')
+    other = hit(3, 'doi:10.5555/OTHER')
+    versions = {h['entity_id']: version(h) for h in (study, other)}
     versions[1].update({'publicationDate': '2024-03-19', 'license': {'name': 'CC BY 4.0'},
                         'termsOfAccess': '<p>Approval required.</p>'})
     blocks = versions[1]['metadataBlocks']
@@ -67,7 +65,8 @@ def test_gather_resume_enrich_and_package(tmp_path, monkeypatch):
         if url.endswith('/search'):
             assert params['type'] == 'dataset' and params['q'] == '"National Cancer Institute"'
             assert params['show_entity_ids'] == 'true' and params['subtree'] == 'harvard'
-            data = page(0, [old, newest], 3) if params['start'] == 0 else page(2, [handle], 3)
+            assert params['fq'] == 'metadataSource:"Harvard Dataverse"'
+            data = page(0, [study], 2) if params['start'] == 0 else page(1, [other], 2)
         elif url.endswith('esearch.fcgi'):
             assert params['term'] == '10.5678/paper[doi]'
             return {'esearchresult': {'idlist': ['6789']}}
@@ -89,7 +88,6 @@ def test_gather_resume_enrich_and_package(tmp_path, monkeypatch):
     intermediate = dv.gather_dataverse_data()
     assert sum(url.endswith('/search') for url in calls) == 2
     assert sum('/datasets/1/' in url for url in calls) == 1
-    assert intermediate['duplicate_entity_ids'].tolist() == ['2', '']
     monkeypatch.setattr(dv, 'get_json', Mock(side_effect=AssertionError('unexpected fetch')))
     pd.testing.assert_frame_equal(dv.gather_dataverse_data(), intermediate)
 
@@ -100,6 +98,8 @@ def test_gather_resume_enrich_and_package(tmp_path, monkeypatch):
     first, second = result.to_dict('records')
     assert set(result['type']) == {'dataset'} and set(result['dataset_source_repo']) == {'Dataverse'}
     assert first['dataset_source_id'] == '10.1234/STUDY'
+    assert first['dataset_source_url'] == (
+        'https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.1234/STUDY')
     assert first['dataset_uuid'] == str(uuid5(dv.UUID_NAMESPACE, 'Dataverse||doi:10.1234/study'))
     assert first['dataset_title'] == 'Study 1' and first['description'] == '<p>Caf&#233;</p>'
     assert first['release_date'] == '03/19/2024' and second['release_date'] == ''
@@ -108,20 +108,25 @@ def test_gather_resume_enrich_and_package(tmp_path, monkeypatch):
     assert first['dataset_pmid'] == '12345;6789' and first['funding_source'] == 'R01CA123456'
     assert first['limitations_for_reuse'] == 'CC BY 4.0;Approval required.'
     assert first['study_type'] == 'Cohort' and first['assay_method'] == 'Mass spectrometry'
-    assert first['study_links'].split(';') == ['https://pubmed.ncbi.nlm.nih.gov/12345/',
+    assert first['study_links'].split(';') == ['https://doi.org/10.1234/STUDY',
+                                               'https://pubmed.ncbi.nlm.nih.gov/12345/',
                                                'https://doi.org/10.5678/Paper',
                                                'https://doi.org/10.9999/a%3Cb%3E%3B2-A']
-    assert second['dataset_source_id'] == 'hdl:1902.5/1234'
-    assert second['dataset_source_url'] == 'https://hdl.handle.net/1902.5/1234'
+    assert second['dataset_source_id'] == '10.5555/OTHER'
+    assert second['dataset_source_url'] == (
+        'https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.5555/OTHER')
+    assert second['study_links'] == 'https://doi.org/10.5555/OTHER'
     assert second['description'] == 'No description provided within dataset source: Dataverse'
     assert not second['participant_count'] and not second['sample_count']
 
 
-@pytest.mark.parametrize('bad_page', [page(1, [], 2), page(1, [hit(1, 'doi:10.1234/A')], 2)])
+@pytest.mark.parametrize('bad_page', [page(1, [], 2), page(1, [hit(1, 'doi:10.1234/A')], 2),
+                                      page(1, [hit(2, 'doi:10.1234/a')], 2),
+                                      page(1, [hit(2, 'hdl:1902.1/1234')], 2)])
 def test_incomplete_or_repeated_page_cannot_be_cached(tmp_path, monkeypatch, bad_page):
     monkeypatch.setattr(dv, 'get_dataverse_data', Mock(side_effect=[
         page(0, [hit(1, 'doi:10.1234/A')], 2), bad_page]))
-    with pytest.raises(ValueError, match='Dataverse search'):
+    with pytest.raises(ValueError, match='Dataverse (search|persistent)'):
         dv.get_dataverse_search_records(None, str(tmp_path / 'search.json'))
     assert not list(tmp_path.iterdir())
 

@@ -6,14 +6,15 @@ This module defines primary function gather_dataverse_data that gathers
 metadata for datasets in the Harvard Dataverse repository
 (https://dataverse.harvard.edu/) using the Dataverse Search and Native APIs.
 No input file is required. The search is defined by default parameters in
-config.py: datasets in the Harvard Dataverse root collection that match the
-exact phrase "National Cancer Institute". No data files are requested.
+config.py: datasets hosted in the Harvard Dataverse root collection or its
+child collections that match the exact phrase "National Cancer Institute".
+Records harvested from other repositories are excluded because they have no
+Harvard Dataverse page. No data files are requested.
 
 The workflow follows these steps:
 1. Page through the Dataverse Search API and save the raw JSON results
 2. Get and validate the latest published metadata of each search result
-3. Keep one record per persistent identifier and map Dataverse fields to the
-   INS dataset data model
+3. Map Dataverse fields to the INS dataset data model
 4. Resolve related publication DOIs to PubMed IDs using NCBI's E-utilities
 5. Link NCI core projects and DOCs using the project and program intermediates
 6. Save dataverse_datasets.csv
@@ -75,8 +76,8 @@ DATASET_COLUMNS = [
     'related_diseases', 'related_terms',
 ]
 EXTRA_COLUMNS = [
-    'entity_id', 'version_id', 'duplicate_entity_ids', 'collection',
-    'publication_dois_to_resolve', 'program_id',
+    'entity_id', 'version_id', 'collection', 'publication_dois_to_resolve',
+    'program_id',
 ]
 
 # NCBI E-utilities, used to verify PubMed IDs for related publication DOIs
@@ -113,7 +114,6 @@ NON_US_NCI_PATTERN = re.compile(
 
 # Persistent identifiers and links found in Dataverse metadata and citations
 DOI_PATTERN = re.compile(r'^10\.\d{4,9}/\S+$')
-HANDLE_PATTERN = re.compile(r'[^/\s]+/\S+')
 URL_PATTERN = re.compile(r'https?://[^\s<>"\']+', flags=re.IGNORECASE)
 CITATION_DOI_PATTERN = re.compile(
     r'(?:\bdoi:\s*|https?://(?:dx\.)?doi\.org/)(10\.\d{4,9}/[^\s<>"\']+)',
@@ -194,8 +194,9 @@ def get_dataverse_search_records(session, raw_json_path:str):
         list: Search result dictionaries, one per Dataverse dataset entity
 
     Raises:
-        ValueError: If the saved search used other settings, or if pages are
-            incomplete, repeated or changed while paging.
+        ValueError: If the saved search used other settings, if pages are
+            incomplete, repeated or changed while paging, or if a dataset
+            persistent ID is not a DOI or appears more than once.
     """
 
     params = {**config.DATAVERSE_SEARCH_PARAMS, 'show_entity_ids': 'true'}
@@ -210,7 +211,7 @@ def get_dataverse_search_records(session, raw_json_path:str):
         print(f"Existing Dataverse API results loaded from {raw_json_path}")
         return snapshot['items']
 
-    items, seen = [], set()
+    items, seen_entities, seen_pids = [], set(), set()
     total = None
     while total is None or len(items) < total:
         page = get_dataverse_data(session, 'search', **params, start=len(items))
@@ -223,12 +224,16 @@ def get_dataverse_search_records(session, raw_json_path:str):
                 or page['count_in_response'] != len(hits) or len(items) + len(hits) > total
                 or (not hits and len(items) < total)):
             raise ValueError(f"Incomplete or changing Dataverse search at offset {len(items)}")
+
+        # Each hosted dataset has one entity ID and one DOI
         for hit in hits:
             entity = hit['entity_id']
-            if (not isinstance(entity, int) or entity in seen or hit['type'] != 'dataset'
-                    or hit['versionState'] != 'RELEASED'):
+            _, identity = get_dataset_identity(hit['global_id'])
+            if (not isinstance(entity, int) or entity in seen_entities or identity in seen_pids
+                    or hit['type'] != 'dataset' or hit['versionState'] != 'RELEASED'):
                 raise ValueError(f"Unexpected or repeated Dataverse search hit: {entity}")
-            seen.add(entity)
+            seen_entities.add(entity)
+            seen_pids.add(identity)
         items.extend(hits)
 
     # Save raw results checkpoint
@@ -280,42 +285,22 @@ def get_published_version(session, versions_dir:str, hit:dict):
 
 def get_dataset_identity(pid:str):
     """Split a Dataverse persistent identifier into a source ID and identity.
+    Harvard Dataverse identifies hosted datasets by DOI. Legacy Handles are
+    kept only as alternative persistent IDs.
 
     Returns:
-        tuple: dataset_source_id (bare DOI as supplied, or the full Handle) and
-            the identity used for UUIDs and deduplication (lowercase DOI)
+        tuple: dataset_source_id (bare DOI as supplied) and the identity used
+            for UUIDs and duplicate checks ('doi:' plus the lowercase DOI)
 
     Raises:
-        ValueError: If the identifier is missing or is not a DOI or Handle.
+        ValueError: If the identifier is missing or is not a DOI.
     """
 
     scheme, _, value = pid.partition(':')
     if scheme == 'doi' and DOI_PATTERN.fullmatch(value):
         return value, 'doi:' + value.lower()
-    if scheme == 'hdl' and HANDLE_PATTERN.fullmatch(value):
-        return pid, pid
 
     raise ValueError(f"Unsupported or missing Dataverse persistent identifier: {pid!r}")
-
-
-
-def select_distinct_datasets(hits:list):
-    """Keep one search result per persistent identifier, in search order. For
-    duplicate identifiers keep the most recently updated entity.
-
-    Yields:
-        tuple: Kept search result and its semicolon-separated duplicate
-            entity IDs
-    """
-
-    groups = {}
-    for hit in hits:
-        _, identity = get_dataset_identity(hit['global_id'])
-        groups.setdefault(identity, []).append(hit)
-
-    for group in groups.values():
-        newest = max(group, key=lambda h: (h['updatedAt'], h['entity_id']))
-        yield newest, ';'.join(str(h['entity_id']) for h in group if h != newest)
 
 
 
@@ -386,7 +371,7 @@ def format_description(description:str, base_url:str):
 
 def format_release_date(version:dict):
     """Publication date, or distribution date, as MM/DD/YYYY. Partial dates
-    and dates when Dataverse received a harvested record are not used."""
+    and release timestamps are not used."""
 
     for key in ('publicationDate', 'distributionDate'):
         value = version.get(key) or ''
@@ -513,14 +498,13 @@ def get_nci_core_projects(funding:list):
 
 
 
-def map_dataverse_record(hit:dict, version:dict, duplicates:str):
+def map_dataverse_record(hit:dict, version:dict):
     """Map one Dataverse search result and its published metadata to the INS
     dataset data model.
 
     Args:
         hit (dict): Dataverse search result
         version (dict): Published metadata of the search result
-        duplicates (str): Other entity IDs with the same persistent identifier
 
     Returns:
         dict: One dataset row. PMIDs and publication DOIs are lists until
@@ -530,6 +514,10 @@ def map_dataverse_record(hit:dict, version:dict, duplicates:str):
     citation = get_block_fields(version, 'citation')
     bio = get_block_fields(version, 'biomedical')
     source_id, identity = get_dataset_identity(hit['global_id'])
+
+    # Harvard Dataverse landing page of the dataset, opened by persistent ID
+    source_url = (f"{config.DATAVERSE_DATASET_URL}"
+                  f"?persistentId={quote(hit['global_id'], safe=':/')}")
 
     title = citation.get('title') or hit['name']
     if not title.strip():
@@ -555,8 +543,10 @@ def map_dataverse_record(hit:dict, version:dict, duplicates:str):
                 'award': {'number': g.get('grantNumberValue')}}
                for g in citation.get('grantNumber', [])]
 
-    # Publication links, then links in other related material fields
+    # The dataset's own DOI link, then publication links, then links in other
+    # related material fields
     links, pmids, dois = get_publication_refs(citation.get('publication', []), source_id)
+    links = [format_doi_url(source_id), *links]
     for text in unique_terms(citation.get('alternativeURL'), citation.get('relatedMaterial'),
                              citation.get('relatedDatasets'), citation.get('dataSources')):
         links.extend(map(trim_citation, URL_PATTERN.findall(html.unescape(text))))
@@ -582,9 +572,9 @@ def map_dataverse_record(hit:dict, version:dict, duplicates:str):
         'dataset_uuid': str(uuid.uuid5(UUID_NAMESPACE, 'Dataverse||' + identity)),
         'dataset_source_repo': 'Dataverse',
         'dataset_title': ' '.join(title.split()),
-        'description': format_description(description, hit['url']),
+        'description': format_description(description, source_url),
         'dataset_source_id': source_id,
-        'dataset_source_url': hit['url'],
+        'dataset_source_url': source_url,
         'PI_name': ';'.join(unique_terms(authors) or unique_terms(hit.get('authors'))),
         'dataset_pmid': pmids,
         'funding_source': ';'.join(get_nci_core_projects(funding)),
@@ -597,7 +587,6 @@ def map_dataverse_record(hit:dict, version:dict, duplicates:str):
         'related_terms': ';'.join(t for t in terms if t.casefold() not in EXCLUDED_TERMS),
         'entity_id': hit['entity_id'],
         'version_id': hit['versionId'],
-        'duplicate_entity_ids': duplicates,
         'collection': hit['identifier_of_dataverse'],
         'publication_dois_to_resolve': dois,
     }
@@ -807,7 +796,8 @@ def gather_dataverse_data():
 
         # Load or create raw Dataverse search results intermediate
         print(f"Searching Dataverse for {config.DATAVERSE_SEARCH_PARAMS['q']} records of "
-              f"type '{config.DATAVERSE_SEARCH_PARAMS['type']}'...")
+              f"type '{config.DATAVERSE_SEARCH_PARAMS['type']}' with filter "
+              f"{config.DATAVERSE_SEARCH_PARAMS['fq']}...")
         hits = get_dataverse_search_records(session, raw_json_path)
         print(f"Dataverse records loaded: {len(hits)}")
 
@@ -816,12 +806,10 @@ def gather_dataverse_data():
         versions = {hit['entity_id']: get_published_version(session, versions_dir, hit)
                     for hit in tqdm(hits, desc="Loading published metadata", ncols=80)}
 
-        # Map to INS data model, keeping one record per persistent identifier
+        # Map to INS data model
         print(f"---\nCleaning and formatting Dataverse datasets...")
-        records = [map_dataverse_record(hit, versions[hit['entity_id']], duplicates)
-                   for hit, duplicates in select_distinct_datasets(hits)]
-        print(f"Kept {len(records)} distinct Dataverse datasets and recorded "
-              f"{len(hits) - len(records)} duplicate entities.")
+        records = [map_dataverse_record(hit, versions[hit['entity_id']]) for hit in hits]
+        print(f"Formatted {len(records)} Dataverse datasets.")
 
         # Find PMIDs of related publications
         print(f"---\nMapping related publication DOIs to PubMed IDs...")

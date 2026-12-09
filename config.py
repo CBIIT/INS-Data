@@ -1065,12 +1065,18 @@ ZENODO_OUTPUT_PATH = ZENODO_OUTPUT_DIR + "zenodo_datasets.tsv"
 # Harvard Dataverse Native API. No input file is needed; the search is fully defined here
 DATAVERSE_API_URL = "https://dataverse.harvard.edu/api/v1"
 
+# Harvard Dataverse dataset landing page, opened by persistent ID
+DATAVERSE_DATASET_URL = "https://dataverse.harvard.edu/dataset.xhtml"
+
 # Search API parameters. The saved search records these settings, so changing
 # them requires a new DATAVERSE_VERSION
 DATAVERSE_SEARCH_PARAMS = {
     'q': '"National Cancer Institute"',  # Exact phrase search
     'type': 'dataset',
-    'subtree': 'harvard',                # Root collection, including harvested records
+    'subtree': 'harvard',                # Root collection and its child collections
+    # Only datasets hosted by Harvard Dataverse. Harvested records redirect to
+    # their source repository, so they have no Harvard Dataverse page
+    'fq': 'metadataSource:"Harvard Dataverse"',
     'sort': 'score',
     'order': 'desc',
     'per_page': 100,                     # Maximum page size allowed by the API
