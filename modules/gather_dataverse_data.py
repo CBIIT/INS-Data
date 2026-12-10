@@ -35,7 +35,7 @@ import re
 import time
 import uuid
 from datetime import date
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import nh3
 import pandas as pd
@@ -116,7 +116,7 @@ NON_US_NCI_PATTERN = re.compile(
 DOI_PATTERN = re.compile(r'^10\.\d{4,9}/\S+$')
 URL_PATTERN = re.compile(r'https?://[^\s<>"\']+', flags=re.IGNORECASE)
 CITATION_DOI_PATTERN = re.compile(
-    r'(?:\bdoi:\s*|https?://(?:dx\.)?doi\.org/)(10\.\d{4,9}/[^\s<>"\']+)',
+    r'(?:\bdoi:\s*|https?://(?:dx\.)?doi\.org/)10\.\d{4,9}/[^\s<>"\']+',
     flags=re.IGNORECASE)
 CITATION_PMID_PATTERN = re.compile(r'\bPMID\s*:\s*([1-9]\d*)\b', flags=re.IGNORECASE)
 PMID_PATTERN = re.compile(r'[1-9]\d*')
@@ -386,9 +386,11 @@ def normalize_doi(identifier:str):
     """Return a bare DOI from a DOI, 'doi:' identifier or doi.org URL, or ''."""
 
     doi = re.sub(r'\s+', '', identifier or '').rstrip('.,')
-    doi = re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:)', '', doi,
-                 flags=re.IGNORECASE)
-    return doi if DOI_PATTERN.match(doi) else ''
+    if re.match(r'https?://(?:dx\.)?doi\.org(?::\d+)?/', doi, flags=re.IGNORECASE):
+        doi = unquote(urlsplit(doi).path.lstrip('/'))
+    else:
+        doi = re.sub(r'^doi:', '', doi, flags=re.IGNORECASE)
+    return doi if DOI_PATTERN.fullmatch(doi) else ''
 
 
 
@@ -441,7 +443,7 @@ def get_publication_refs(publications:list, source_id:str):
         if kind == 'pmid' and PMID_PATTERN.fullmatch(identifier):
             ids.append(identifier)
         dois = [normalize_doi(identifier)] if kind == 'doi' else []
-        dois += [trim_citation(d) for d in CITATION_DOI_PATTERN.findall(citation)]
+        dois += [normalize_doi(trim_citation(d)) for d in CITATION_DOI_PATTERN.findall(citation)]
 
         # PubMed and doi.org links are kept as PMIDs and DOIs instead
         for link in map(trim_citation, pub_links):
@@ -454,7 +456,7 @@ def get_publication_refs(publications:list, source_id:str):
             if pmid:
                 ids.append(pmid[1])
             elif parts.hostname in {'doi.org', 'dx.doi.org'}:
-                dois.append(normalize_doi(parts.path.lstrip('/')))
+                dois.append(normalize_doi(link))
             else:
                 links.append(link)
 
@@ -609,7 +611,8 @@ def get_pmids_for_dois(session, dois:list, mapping_path:str):
             pubmed_matches
 
     Returns:
-        dict: DOI to PMID. DOIs without a verified match map to ''.
+        dict: DOI to PMID. Completed lookups without a verified match map to
+            ''. Failed lookups are omitted and retried on the next run.
     """
 
     auth = {'tool': 'INS-Data', 'email': os.environ.get('NCBI_EMAIL', ''),
@@ -658,11 +661,17 @@ def get_pmids_for_dois(session, dois:list, mapping_path:str):
             failed.extend(doi for doi, pmid in candidates.items() if pmid in batch)
             continue
         for doi, pmid in candidates.items():
-            if pmid in batch:
-                article_ids = (result.get(pmid) or {}).get('articleids') or []
-                verified = any(i.get('idtype') == 'doi' and i.get('value', '').lower() == doi
-                               for i in article_ids)
-                mapping[doi] = (pmid if verified else '', '1')
+            if pmid not in batch:
+                continue
+            summary = result.get(pmid)
+            if (not isinstance(summary, dict) or 'error' in summary
+                    or not isinstance(summary.get('articleids'), list)):
+                tqdm.write(f"Warning: PubMed summary unavailable for PMID {pmid} ({doi}).")
+                failed.append(doi)
+                continue
+            verified = any(i.get('idtype') == 'doi' and i.get('value', '').lower() == doi
+                           for i in summary['articleids'])
+            mapping[doi] = (pmid if verified else '', '1')
         time.sleep(delay)
 
     if dois_to_search:
@@ -672,7 +681,7 @@ def get_pmids_for_dois(session, dois:list, mapping_path:str):
                      ).to_csv(mapping_path, index=False)
 
     if failed:
-        print(f"WARNING: PubMed search failed for {len(failed)} DOIs. They will "
+        print(f"WARNING: PubMed lookup failed for {len(failed)} DOIs. They will "
               f"be searched again on the next run.")
 
     unique_dois = set(dois)

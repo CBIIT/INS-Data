@@ -144,6 +144,21 @@ def test_changed_search_or_version_cannot_reuse_snapshot(tmp_path, monkeypatch):
     assert not (tmp_path / 'published_versions').exists()
 
 
+@pytest.mark.parametrize('publication', [
+    {'publicationURL': 'https://doi.org/10.9999/a%3Cb%3E%3B2-A'},
+    {'publicationIDType': 'doi',
+     'publicationIDNumber': 'https://dx.doi.org/10.9999/a%3Cb%3E%3B2-A'},
+    {'publicationCitation': 'See https://doi.org/10.9999/a%3Cb%3E%3B2-A?ref=source#note.'},
+])
+def test_encoded_publication_doi_url_is_normalized_before_deduplication(publication):
+    links, pmids, dois = dv.get_publication_refs([
+        publication, {'publicationIDType': 'doi', 'publicationIDNumber': '10.9999/a<b>;2-A'}
+    ], '10.1234/dataset')
+    assert links == ['https://doi.org/10.9999/a%3Cb%3E%3B2-A']
+    assert not pmids
+    assert dois == ['10.9999/a<b>;2-a']
+
+
 def test_pubmed_verifies_doi_and_retries_failed_searches(tmp_path, monkeypatch):
     path = str(tmp_path / 'dataverse_pmid_mapping.csv')
     fail = True
@@ -174,6 +189,36 @@ def test_pubmed_verifies_doi_and_retries_failed_searches(tmp_path, monkeypatch):
         ['10.1234/none', '', '0'], ['10.1234/match', '111', '1'], ['10.1234/near-miss', '', '1']]
     monkeypatch.setattr(dv, 'get_json', Mock(side_effect=AssertionError('unexpected fetch')))
     assert dv.get_pmids_for_dois(None, dois, path) == result
+
+
+def test_pubmed_retries_unusable_summaries_without_requerying_verified_doi(tmp_path, monkeypatch):
+    path = tmp_path / 'dataverse_pmid_mapping.csv'
+    doi_pmids = {'10.1234/verified': '111', '10.1234/missing': '222',
+                 '10.1234/error': '333', '10.1234/no-article-ids': '444'}
+    summaries = {pmid: {'articleids': [{'idtype': 'doi', 'value': doi}]}
+                 for doi, pmid in doi_pmids.items()}
+    queries = []
+
+    def api(session, url, **params):
+        if url.endswith('esearch.fcgi'):
+            doi = params['term'].removesuffix('[doi]')
+            queries.append(doi)
+            return {'esearchresult': {'idlist': [doi_pmids[doi]]}}
+        if params['id'] == '111,222,333,444':
+            return {'result': {'uids': ['111', '222', '333', '444'],
+                               '111': summaries['111'], '333': {'error': 'Unavailable'},
+                               '444': {'uid': '444'}}}
+        assert params['id'] == '222,333,444'
+        return {'result': {pmid: summaries[pmid] for pmid in params['id'].split(',')}}
+
+    monkeypatch.setattr(dv, 'get_json', api)
+    monkeypatch.setattr(dv.time, 'sleep', lambda _: None)
+    dois = list(doi_pmids)
+    assert dv.get_pmids_for_dois(None, dois, str(path)) == {'10.1234/verified': '111'}
+    assert pd.read_csv(path, dtype=str, keep_default_na=False).values.tolist() == [
+        ['10.1234/verified', '111', '1']]
+    assert dv.get_pmids_for_dois(None, dois, str(path)) == doi_pmids
+    assert queries == dois + dois[1:]
 
 
 def test_nci_awards_use_institute_code_and_intramural_funder():

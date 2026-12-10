@@ -430,7 +430,8 @@ The gatherer is independent of the other dataset gatherers and prints progress f
 searching, published metadata validation, formatting, PubMed/DOC enrichment, and saving.
 `dataverse_pmid_mapping.csv` saves article DOI lookups (`doi`, `pmid`, `pubmed_matches`) so later
 runs search only new DOIs. A PMID is kept only when the DOI matches one PubMed record that lists
-the same DOI. DOIs whose PubMed search fails are not saved and are searched again on the next run.
+the same DOI. Failed searches and missing or unusable PubMed summaries are not saved as misses;
+those DOIs are searched again on the next run.
 The gather produces `dataverse_datasets.csv`; normal packaging writes the INS TSV to
 `data/02_output/dataverse/<version>/dataverse_datasets.tsv`. Intermediate-only columns
 identify the source collection, selected entity/version, article DOIs submitted for lookup,
