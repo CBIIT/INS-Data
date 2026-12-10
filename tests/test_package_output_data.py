@@ -167,7 +167,8 @@ class TestAddTypeColumn:
                        "cedcd_dataset", "ctd2_dataset", "dceg_dataset",
                        "nccr_dataset", "dctd_dataset", "dryad_dataset",
                        "tcia_dataset", "zenodo_dataset", "dataverse_dataset",
-                       "nih_figshare_dataset"):
+                       "nih_figshare_dataset", "vivli_dataset",
+                       "mendeley_dataset"):
             result = add_type_column(df, dtype)
             assert all(result["type"] == "dataset"), (
                 f"{dtype} should map to 'dataset'")
@@ -1348,6 +1349,78 @@ class TestNihFigsharePackaging:
             else:
                 assert not report_path.exists()
                 assert 'Retrying with cp1252 encoding' in console
+
+
+class TestMendeleyPackaging:
+
+    @pytest.fixture
+    def workspace(self, tmp_path, monkeypatch):
+        for name, value in vars(ins_config).copy().items():
+            if isinstance(value, str) and value.startswith(('data/', 'reports/')):
+                monkeypatch.setattr(ins_config, name, str(tmp_path / value))
+        Path(ins_config.OUTPUT_GATHERED_DIR).mkdir(parents=True)
+
+    @pytest.mark.parametrize('existing_links', [
+        None, '',
+        'https://example.org/article; https://doi.org/10.17632/t4k5kj3cxr.1',
+    ])
+    def test_workflow_packages_curated_file(self, workspace, existing_links):
+        keep_and_rename = ins_config.COLUMN_CONFIGS['mendeley_dataset']['keep_and_rename']
+        row = {column: '' for column in keep_and_rename}
+        row.update(
+            type='dataset', dataset_source_repo='Mendeley Data',
+            dataset_title='Lipid Transfer Proteins and PI4KII\u03b1',
+            description='1000 cells/\u00b5L; PI4KII\u03b1; already &#946;',
+            dataset_source_id='10.17632/t4k5kj3cxr.1',
+            dataset_source_url='https://doi.org/10.17632/t4k5kj3cxr.1',
+            dataset_pmid='41616773', release_date='1/22/2026',
+            funding_source='U54CA209971; U54HG010426', related_genes='HLTF; MSH2',
+        )
+        if existing_links is None:
+            del row['study_links']
+        else:
+            row['study_links'] = existing_links
+        input_path = Path(ins_config.MENDELEY_CURATED_INTERMED_PATH)
+        input_path.parent.mkdir(parents=True)
+        pd.DataFrame([row]).to_csv(input_path, sep='\t', index=False, encoding='utf-8')
+
+        with patch.object(package_module, 'run_output_character_qa',
+                          wraps=package_module.run_output_character_qa) as qa, \
+                patch.object(package_module, 'preserve_iotn_overlay'), \
+                patch('socket.socket.connect', side_effect=AssertionError('Network in packaging')):
+            package_module.package_output_data()
+
+        output_path = Path(ins_config.MENDELEY_OUTPUT_PATH)
+        saved = pd.read_csv(output_path, sep='\t', dtype=str, keep_default_na=False)
+        expected_uuid = str(uuid.uuid5(
+            uuid.UUID('12345678-1234-5678-1234-567812345678'),
+            'Mendeley Data||10.17632/t4k5kj3cxr.1'))
+        assert list(saved.columns) == list(keep_and_rename.values())
+        assert saved.dataset_uuid.tolist() == [expected_uuid]
+        assert saved.dataset_title.tolist() == [row['dataset_title']]
+        assert saved.description.tolist() == [
+            '1000 cells/&#181;L; PI4KII&#945;; already &#946;']
+        assert saved.dataset_source_url.tolist() == [
+            'https://data.mendeley.com/datasets/t4k5kj3cxr/1']
+        expected_links = 'https://doi.org/10.17632/t4k5kj3cxr.1'
+        if existing_links:
+            expected_links += ';https://example.org/article'
+        assert saved.study_links.tolist() == [expected_links]
+        assert saved.funding_source.tolist() == ['U54CA209971;U54HG010426']
+        assert saved.related_genes.tolist() == ['HLTF;MSH2']
+        assert saved.release_date.tolist() == ['1/22/2026']
+        assert qa.call_args.args[0] == [('mendeley_dataset', str(output_path))]
+
+    @pytest.mark.parametrize('doi', [
+        '', '10.17632/t4k5kj3cxr', '10.17632/t4k5kj3cxr.0',
+        '10.1234/t4k5kj3cxr.1',
+    ])
+    def test_invalid_doi_raises_before_writing(self, workspace, doi):
+        with pytest.raises(ValueError, match='Expected versioned Mendeley DOI'):
+            package_module.package_mendeley_datasets(
+                pd.DataFrame([{'dataset_source_id': doi}]),
+                ins_config.COLUMN_CONFIGS)
+        assert not Path(ins_config.MENDELEY_OUTPUT_PATH).exists()
 
 
 class TestIotnPackagingWorkflow:

@@ -26,6 +26,9 @@ DBGAP_PREVIOUS_VERSION = "2026-03-09"
 # Version of CEDCD cohort metadata CSV
 CEDCD_VERSION = "2025-04-24"        # <-- CHANGE VERSION HERE
 
+# Version of Vivli search results CSV (download date)
+VIVLI_VERSION = "2026-12-10"        # <-- CHANGE VERSION HERE
+
 # Version of Dryad API search results (date gathered). Raw results are reused
 # for the same version. Set a new date to gather fresh results from the API
 DRYAD_VERSION = "2026-12-03"        # <-- CHANGE VERSION HERE
@@ -48,6 +51,9 @@ DCEG_COHORTS_VERSION = "2026-10-19"    # <-- CHANGE VERSION HERE
 
 # Version of NIH Figshare curated dataset
 NIH_FIGSHARE_VERSION = "2026-12-07"    # <-- CHANGE VERSION HERE
+
+# Version of Mendeley Data curated dataset
+MENDELEY_VERSION = "2026-12-09"        # <-- CHANGE VERSION HERE
 
 # Version of NCCR curated dataset
 NCCR_VERSION = "2026-10-06"            # <-- CHANGE VERSION HERE
@@ -628,6 +634,42 @@ COLUMN_CONFIGS = {
         'list_like_cols': None,
         'html_tag_cols': None
     },
+    'vivli_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'PI_name': 'PI_name',
+            'GPA': 'GPA',
+            'dataset_doc': 'dataset_doc',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'limitations_for_reuse': 'limitations_for_reuse',
+            'assay_method': 'assay_method',
+            'study_type': 'study_type',
+            'primary_disease': 'primary_disease',
+            'participant_count': 'participant_count',
+            'sample_count': 'sample_count',
+            'study_links': 'study_links',
+            'related_genes': 'related_genes',
+            'related_diseases': 'related_diseases',
+            'related_terms': 'related_terms',
+            'dataset_minimum_age_at_baseline': 'dataset_minimum_age_at_baseline',
+            'dataset_maximum_age_at_baseline': 'dataset_maximum_age_at_baseline',
+        },
+        'list_like_cols': ['study_links', 'related_diseases', 'related_terms'],
+        'html_tag_cols': None,
+        'int_cols': ['participant_count',
+                     'dataset_minimum_age_at_baseline',
+                     'dataset_maximum_age_at_baseline'],
+    },
     'dceg_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -694,6 +736,36 @@ COLUMN_CONFIGS = {
         'list_like_cols': ['PI_name', 'POC_name', 'dataset_pmid',
                            'funding_source', 'assay_method',
                            'primary_disease', 'related_terms'],
+        'html_tag_cols': None,
+    },
+    'mendeley_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'institute': 'institute',
+            'PI_name': 'PI_name',
+            'POC_name': 'POC_name',
+            'POC_email': 'POC_email',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'assay_method': 'assay_method',
+            'primary_disease': 'primary_disease',
+            'related_genes': 'related_genes',
+            'related_terms': 'related_terms',
+            'study_links': 'study_links',
+        },
+        'list_like_cols': ['PI_name', 'POC_name', 'dataset_pmid',
+                           'funding_source', 'assay_method',
+                           'primary_disease', 'related_genes', 'related_terms',
+                           'study_links'],
         'html_tag_cols': None,
     },
     'nccr_dataset': {
@@ -982,6 +1054,22 @@ CEDCD_OUTPUT_DIR = OUTPUT_DIR + "cedcd/" + CEDCD_VERSION + "/"
 CEDCD_OUTPUT_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets.tsv"
 
 
+# VIVLI
+
+# Curated Vivli search results CSV from https://search.vivli.org/
+# Filename date matches VIVLI_VERSION without dashes
+VIVLI_INPUT_CSV = (INPUT_DIR + "vivli/" + "vivli_raw_datasets_"
+                   + VIVLI_VERSION.replace("-", "") + ".csv")
+
+# Vivli intermediates
+VIVLI_INTERMED_DIR = INTERMED_DIR + "vivli/" + VIVLI_VERSION + "/"
+VIVLI_INTERMED_CSV = VIVLI_INTERMED_DIR + "vivli_datasets.csv"
+
+# Vivli outputs
+VIVLI_OUTPUT_DIR = OUTPUT_DIR + "vivli/" + VIVLI_VERSION + "/"
+VIVLI_OUTPUT_PATH = VIVLI_OUTPUT_DIR + "vivli_datasets.tsv"
+
+
 # DRYAD
 
 # Dryad API search. No input file is needed; the search is fully defined here
@@ -1133,6 +1221,12 @@ NIH_FIGSHARE_CURATED_INTERMED_PATH = NIH_FIGSHARE_INTERMED_DIR + "figshare_datas
 NIH_FIGSHARE_OUTPUT_DIR = OUTPUT_DIR + "nih_figshare/" + NIH_FIGSHARE_VERSION + "/"
 NIH_FIGSHARE_OUTPUT_PATH = NIH_FIGSHARE_OUTPUT_DIR + "figshare_datasets_clean.tsv"
 
+# Mendeley Data (curated only, no gathering pipeline)
+MENDELEY_INTERMED_DIR = INTERMED_DIR + "mendeley/" + MENDELEY_VERSION + "/"
+MENDELEY_CURATED_INTERMED_PATH = MENDELEY_INTERMED_DIR + "mendeley_datasets.tsv"
+MENDELEY_OUTPUT_DIR = OUTPUT_DIR + "mendeley/" + MENDELEY_VERSION + "/"
+MENDELEY_OUTPUT_PATH = MENDELEY_OUTPUT_DIR + "mendeley_datasets_clean.tsv"
+
 # NCCR (curated only, no gathering pipeline)
 
 # NCCR intermediate - curated TSV lives directly in intermediates
@@ -1182,9 +1276,11 @@ URL_HEALTH_TARGETS = {
     PROGRAMS_OUTPUT_PATH: ['program_link', 'data_link'],
     # DCEG_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # NIH_FIGSHARE_OUTPUT_PATH: ['dataset_source_url'],
+    # MENDELEY_OUTPUT_PATH: ['dataset_source_url'],
     # NCCR_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DCTD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CEDCD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # VIVLI_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DRYAD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # TCIA_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # ZENODO_OUTPUT_PATH: ['dataset_source_url', 'study_links'],

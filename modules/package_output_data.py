@@ -26,6 +26,7 @@ DATASET_TYPES = {'dbgap_dataset',
                  'geo_dataset',
                  'sra_dataset',
                  'cedcd_dataset',
+                 'vivli_dataset',
                  'dryad_dataset',
                  'tcia_dataset',
                  'zenodo_dataset',
@@ -33,6 +34,7 @@ DATASET_TYPES = {'dbgap_dataset',
                  'ctd2_dataset',
                  'dceg_dataset',
                  'nih_figshare_dataset',
+                 'mendeley_dataset',
                  'nccr_dataset',
                  'dctd_dataset'}
 
@@ -971,6 +973,27 @@ def package_cedcd_datasets(df_cedcd_datasets, column_configs):
 
 
 
+def package_vivli_datasets(df_vivli_datasets, column_configs):
+    """Package Vivli studies as datasets for INS loading."""
+
+    print(f"---\nFinalizing TSV for Vivli Datasets data...")
+
+    # Standardize and validate data
+    df_vivli_datasets_output = standardize_data(df_vivli_datasets, column_configs,
+                                                datatype='vivli_dataset')
+
+    # Export as TSV
+    output_filepath = config.VIVLI_OUTPUT_PATH
+    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
+    df_vivli_datasets_output.to_csv(output_filepath, sep='\t', index=False,
+                                    encoding='utf-8')
+
+    print(f"Done! Final Vivli Datasets data saved as {output_filepath}.")
+
+    return df_vivli_datasets_output
+
+
+
 def package_dryad_datasets(df_dryad_datasets, column_configs):
     """Package Dryad Datasets data for INS loading."""
 
@@ -1108,6 +1131,62 @@ def package_nih_figshare_datasets(df_nih_figshare_datasets, column_configs):
     print(f"Done! Final NIH Figshare Datasets data saved as {output_filepath}.")
 
     return df_nih_figshare_datasets_output
+
+
+
+def package_mendeley_datasets(df_mendeley_datasets, column_configs):
+    """Package curated Mendeley Data datasets with dbGaP-style UUID5 values.
+
+    UUIDs use dataset_source_repo and the versioned Mendeley DOI in
+    dataset_source_id, so title edits do not change dataset identity.
+    """
+
+    print(f"---\nFinalizing TSV for Mendeley Datasets data...")
+
+    df_mendeley_datasets = df_mendeley_datasets.copy()
+    doi_parts = df_mendeley_datasets['dataset_source_id'].str.extract(
+        r'^10\.17632/([a-z0-9]+)\.([1-9][0-9]*)$')
+    invalid = doi_parts.isna().any(axis=1)
+    if invalid.any():
+        raise ValueError(
+            "Expected versioned Mendeley DOI in dataset_source_id: "
+            f"{df_mendeley_datasets.loc[invalid, 'dataset_source_id'].tolist()}")
+    df_mendeley_datasets['dataset_source_url'] = (
+        'https://data.mendeley.com/datasets/' + doi_parts[0] + '/' + doi_parts[1])
+    if 'study_links' not in df_mendeley_datasets:
+        df_mendeley_datasets['study_links'] = ''
+    df_mendeley_datasets['study_links'] = [
+        ';'.join(dict.fromkeys(
+            [f'https://doi.org/{doi}']
+            + [link.strip() for link in links.split(';') if link.strip()]))
+        for doi, links in zip(df_mendeley_datasets['dataset_source_id'],
+                              df_mendeley_datasets['study_links'].fillna(''))
+    ]
+    # Keep scientific symbols in the ASCII-only description field.
+    df_mendeley_datasets['description'] = df_mendeley_datasets['description'].map(
+        lambda value: value.encode('ascii', 'xmlcharrefreplace').decode()
+        if isinstance(value, str) else value)
+
+    namespace = uuid.UUID('12345678-1234-5678-1234-567812345678')
+
+    def generate_mendeley_uuid(row):
+        name = '||'.join(str(row[field]) for field in
+                         ['dataset_source_repo', 'dataset_source_id'])
+        return uuid.uuid5(namespace, name)
+
+    df_mendeley_datasets['dataset_uuid'] = df_mendeley_datasets.apply(
+        generate_mendeley_uuid, axis=1)
+    df_mendeley_datasets_output = standardize_data(
+        df_mendeley_datasets, column_configs, datatype='mendeley_dataset')
+
+    output_filepath = config.MENDELEY_OUTPUT_PATH
+    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
+    df_mendeley_datasets_output.to_csv(
+        output_filepath, sep='\t', index=False, encoding='utf-8')
+
+    print(f"Done! Final Mendeley Datasets data saved as {output_filepath}.")
+
+    return df_mendeley_datasets_output
 
 
 def package_nccr_datasets(df_nccr_datasets, column_configs):
@@ -1676,6 +1755,15 @@ def package_output_data():
         cedcd_datasets_exist = False
         print(f"No CEDCD Datasets file found.")
 
+    # Load Vivli datasets data
+    if os.path.exists(config.VIVLI_INTERMED_CSV):
+        vivli_datasets_exist = True
+        df_vivli_datasets = pd.read_csv(config.VIVLI_INTERMED_CSV)
+        print(f"Loaded Vivli Datasets file from {config.VIVLI_INTERMED_CSV}")
+    else:
+        vivli_datasets_exist = False
+        print(f"No Vivli Datasets file found.")
+
     # Load Dryad datasets data
     if os.path.exists(config.DRYAD_INTERMED_CSV):
         dryad_datasets_exist = True
@@ -1729,6 +1817,18 @@ def package_output_data():
     else:
         nih_figshare_datasets_exist = False
         print(f"No NIH Figshare Datasets file found.")
+
+    # Load Mendeley Data curated data
+    if os.path.exists(config.MENDELEY_CURATED_INTERMED_PATH):
+        mendeley_datasets_exist = True
+        df_mendeley_datasets = read_csv_with_encoding_fallback(
+            config.MENDELEY_CURATED_INTERMED_PATH, sep='\t',
+            dtype={'dataset_pmid': str}, findings=special_char_findings)
+        print(f"Loaded Mendeley Datasets file from "
+              f"{config.MENDELEY_CURATED_INTERMED_PATH}")
+    else:
+        mendeley_datasets_exist = False
+        print(f"No Mendeley Datasets file found.")
 
     # Load NCCR curated data
     if os.path.exists(config.NCCR_CURATED_INTERMED_PATH):
@@ -1831,6 +1931,8 @@ def package_output_data():
                                                     sra_curated)
     if cedcd_datasets_exist:
         df_cedcd_datasets_out = package_cedcd_datasets(df_cedcd_datasets, column_configs)
+    if vivli_datasets_exist:
+        df_vivli_datasets_out = package_vivli_datasets(df_vivli_datasets, column_configs)
     if dryad_datasets_exist:
         df_dryad_datasets_out = package_dryad_datasets(df_dryad_datasets, column_configs)
     tcia_datasets_exist = os.path.exists(config.TCIA_INTERMED_CSV)
@@ -1848,6 +1950,9 @@ def package_output_data():
     if nih_figshare_datasets_exist:
         df_nih_figshare_datasets_out = package_nih_figshare_datasets(
             df_nih_figshare_datasets, column_configs)
+    if mendeley_datasets_exist:
+        df_mendeley_datasets_out = package_mendeley_datasets(
+            df_mendeley_datasets, column_configs)
     if nccr_datasets_exist:
         df_nccr_datasets_out = package_nccr_datasets(df_nccr_datasets, column_configs)
     if dctd_datasets_exist:
@@ -1881,6 +1986,7 @@ def package_output_data():
          config.SRA_OUTPUT_CURATED_CLEANED if sra_curated
          else config.SRA_OUTPUT_PATH),
         (cedcd_datasets_exist, 'cedcd_dataset', config.CEDCD_OUTPUT_PATH),
+        (vivli_datasets_exist, 'vivli_dataset', config.VIVLI_OUTPUT_PATH),
         (dryad_datasets_exist, 'dryad_dataset', config.DRYAD_OUTPUT_PATH),
         (tcia_datasets_exist, 'tcia_dataset', config.TCIA_OUTPUT_PATH),
         (zenodo_datasets_exist, 'zenodo_dataset', config.ZENODO_OUTPUT_PATH),
@@ -1888,6 +1994,8 @@ def package_output_data():
         (dceg_datasets_exist, 'dceg_dataset', config.DCEG_OUTPUT_PATH),
         (nih_figshare_datasets_exist, 'nih_figshare_dataset',
          config.NIH_FIGSHARE_OUTPUT_PATH),
+        (mendeley_datasets_exist, 'mendeley_dataset',
+         config.MENDELEY_OUTPUT_PATH),
         (nccr_datasets_exist, 'nccr_dataset', config.NCCR_OUTPUT_PATH),
         (dctd_datasets_exist, 'dctd_dataset', config.DCTD_OUTPUT_PATH),
         (ctd2_datasets_exist, 'ctd2_dataset',
