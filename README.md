@@ -63,6 +63,7 @@ The INS Data Gathering workflow consists of the following steps designed to run 
 The workflow is supported by additional, independent steps run as needed:
 
 - [Process CEDCD Cohorts](#gather-cedcd-datasets)
+- [Process Vivli Datasets](#gather-vivli-datasets)
 - [Gather Dryad Datasets](#gather-dryad-datasets)
 - [Gather Harvard Dataverse Datasets](#gather-harvard-dataverse-datasets)
 - [Process CTD^2 Datasets](#process-ctd2-datasets)
@@ -72,7 +73,7 @@ The workflow is supported by additional, independent steps run as needed:
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
 - [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
-- [Process Curated Sources (DCEG Cohorts, NIH Figshare, NCCR, DCTD)](#process-curated-sources)
+- [Process Curated Sources (DCEG Cohorts, NIH Figshare, Mendeley Data, NCCR, DCTD)](#process-curated-sources)
 - [Curate Resources](#curate-resources)
 - [Check URL Health](#check-url-health)
 
@@ -366,6 +367,32 @@ python modules/gather_cedcd_data
 
 5. **Save intermediate output**
     - Saves the processed cohort data as `cedcd_datasets.csv` in the intermediate data directory for downstream use and final packaging.
+
+## Gather Vivli Datasets
+
+**This step processes a CSV of clinical studies downloaded from the [Vivli](https://search.vivli.org/) search page. Studies are included as datasets in INS and are not enriched by APIs or other external resources.**
+
+The input CSV is downloaded from the Vivli search UI with the Sponsor Type filter `NIH` and the search `Cancer OR Oncology`. Save it as `data/00_input/vivli/vivli_raw_datasets_{YYYYMMDD}.csv` and set `VIVLI_VERSION` in `config.py` to the same date as `YYYY-MM-DD`. Review the results before processing, because the search also matches non-cancer studies that mention cancer. For the 2026-12-10 download, 5 of 20 studies were removed from the raw CSV by hand: NCT00288626, NCT00104299, NCT00320606, NCT00135694, and NCT00006164.
+
+```bash
+python -m modules.gather_vivli_data
+python -m modules.package_output_data
+```
+
+The gather writes `vivli_datasets.csv` to `data/01_intermediate/vivli/{version}/`, and packaging writes `vivli_datasets.tsv` to `data/02_output/vivli/{version}/`.
+
+| INS field(s) | Vivli mapping |
+|---|---|
+| `dataset_source_repo`, `dataset_source_id`, `dataset_source_url` | `Vivli`; `NCTID` (e.g. `NCT00002968`); `VivliURL` study page. |
+| `dataset_uuid` | UUID5 in the shared INS namespace, named `Vivli\|\|<NCT ID>`. |
+| `dataset_title`, `description` | `Title`; `Brief Summary`. |
+| `funding_source`, `limitations_for_reuse`, `release_date` | `Lead Sponsor Agency`; `Data Accessibility`; `Study Posted Date` as `YYYY-MM-DD`. |
+| `study_type`, `participant_count` | `Clinical Trial` when a `Phase` is listed, otherwise blank; `Number Enrolled`, blank when 0. |
+| `study_links` | `Primary DOI`, `Primary Registry URL` (ClinicalTrials.gov), and `Other Resources for Study`. |
+| `related_diseases`, `related_terms` | `Condition or Disease`; `Intervention/Treatment`. Vivli separates items with bare commas, so only commas without a following space split items (e.g. `Anemia, Aplastic` stays whole). |
+| `dataset_minimum_age_at_baseline`, `dataset_maximum_age_at_baseline` | Bounds of `Ages Eligible For Study` (e.g. `18 Years and older` sets only the minimum). |
+
+`primary_disease` is `Not Reported`; `PI_name`, `GPA`, `dataset_doc`, `dataset_pmid`, `assay_method`, `sample_count`, and `related_genes` are left blank.
 
 ## Gather Dryad Datasets
 
@@ -833,6 +860,12 @@ NIH Figshare datasets are included in INS as a curated-only source, with no API 
 
 The output retains all 17 curated columns, including `institute`, `PI_name`, `POC_name`, and `POC_email`; it does not add DCEG-specific cohort fields. Packaging regenerates `dataset_uuid` using UUID5 from `dataset_source_repo||dataset_source_id`, matching dbGaP. Because Figshare DOIs are stable, title edits do not change UUIDs. Release dates are retained without date reformatting. Semicolon-separated names, PMIDs, funding sources, assay methods, diseases, and related terms use the standard list cleaning. Input encoding fallback and output character-QA reports apply as for other curated sources.
 
+### Mendeley Data
+
+[Mendeley Data](https://data.mendeley.com/) datasets are included in INS as a curated-only source, with no API gathering step or processing module. Records are curated from the Mendeley Data search UI, filtered by type `Dataset` and funder `National Institutes of Health` with the search `Cancer`, then reviewed by hand. Place `mendeley_datasets.tsv` in `data/01_intermediate/mendeley/{version}/` and update `MENDELEY_VERSION` in `config.py` to match. Packaging writes `mendeley_datasets_clean.tsv` to `data/02_output/mendeley/{version}/`.
+
+ `dataset_source_id` is the versioned Mendeley DOI (e.g. `10.17632/t4k5kj3cxr.1`), and `dataset_uuid` is UUID5 generated from `dataset_source_repo||dataset_source_id`.
+
 ### NCCR Data Platform
 
 Datasets from the [NCI Childhood Cancer Data Initiative (CCDI) National Childhood Cancer Registry (NCCR) Data Platform](https://nccrdataplatform.ccdi.cancer.gov/home) are included in INS as curated datasets. The curated TSV is placed in a versioned `data/01_intermediate/nccr/` directory and the `NCCR_VERSION` in `config.py` should be updated to match.
@@ -888,7 +921,7 @@ python modules/package_output_data
 ```
 
 1. **Load data and scan curated files**
-    - Loads intermediate files from each gathering step. Curated files (dbGaP, SRA, DCEG, NIH Figshare, NCCR, DCTD, CTD^2) are used when available
+    - Loads intermediate files from each gathering step. Curated files (dbGaP, SRA, DCEG, NIH Figshare, Mendeley Data, NCCR, DCTD, CTD^2) are used when available
     - Curated files are read in whichever encoding Excel saved them: UTF-16 ("Unicode Text"), UTF-8 with or without BOM ("CSV UTF-8"), or cp1252 ("Text (Tab delimited)")
     - Scans curated files for damage from Excel saves before any cleaning:
         - `?` between letters (e.g. `ROR?t`), where Excel replaced a character it could not save
@@ -1092,11 +1125,12 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     - Failure to add a valid API key here will triple the time required for the PubMed API data gathering process.
     - Optional: To gather [Zenodo datasets](#gather-zenodo-datasets) with 100 records per page instead of 25, add a [Zenodo personal access token](https://zenodo.org/account/settings/applications/) as `ZENODO_API_TOKEN = <token>`. Zenodo datasets can be gathered without a token.
 
-6. **Add or update the input CSV from CEDCD (optional)**
+6. **Add or update the input CSVs from CEDCD and Vivli (optional)**
     - Reach out to the Cancer Epidemiology Descriptive Cohort Database ([CEDCD](https://cedcd.nci.nih.gov/)) team to ask if an updated CSV is available
     - If so, add the csv to a versioned input `00_input/cedcd/` folder
     - Update the `CEDCD_VERSION` in `config.py`
     - Run `python modules/gather_cedcd_data` to process the CSV before packaging.
+    - **Vivli**: Download search results from [Vivli](https://search.vivli.org/) to `data/00_input/vivli/vivli_raw_datasets_{YYYYMMDD}.csv`, review to remove non-cancer studies, and update `VIVLI_VERSION` in `config.py`. Run `python -m modules.gather_vivli_data` before packaging. See [Gather Vivli Datasets](#gather-vivli-datasets) for details.
 
 7. **Run the pipeline**
     - In the command terminal, run the main workflow from the INS-Data root directory with:
@@ -1162,6 +1196,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     - **DCEG Cohorts**: Place the curated TSV as `dceg_datasets_curated.tsv` in a versioned `data/01_intermediate/dceg_cohorts/` directory. Update `DCEG_COHORTS_VERSION` in `config.py`.
     - **NCCR Data Platform**: Place the curated TSV as `nccr_datasets_curated.tsv` in a versioned `data/01_intermediate/nccr/` directory. Update `NCCR_VERSION` in `config.py`.
     - **NIH Figshare**: Place `figshare_datasets.tsv` in `data/01_intermediate/nih_figshare/{version}/`. Update `NIH_FIGSHARE_VERSION` in `config.py`. Packaging writes `figshare_datasets_clean.tsv` in the matching versioned output directory.
+    - **Mendeley Data**: Place `mendeley_datasets.tsv` in `data/01_intermediate/mendeley/{version}/`. Update `MENDELEY_VERSION` in `config.py`. Packaging writes `mendeley_datasets_clean.tsv` in the matching versioned output directory.
     - **DCTD Datasets**: Place the curated TSV as `dctd_datasets_curated.tsv` in a versioned `data/01_intermediate/dctd/` directory. Update `DCTD_VERSION` in `config.py`.
     - Curated sources are processed automatically during the [Package Data](#package-data) step.
     - When saving curated TSVs from Excel, use **Unicode Text** to keep all characters. **Text (Tab delimited)** replaces characters such as `β` or `≤` with `?`.

@@ -77,6 +77,10 @@ def main():
     # Process and save CEDCD cohort data
     # If needed, update/run/curate `modules/gather_cedcd_data.py` independently
 
+    # OPTIONAL STEP: VIVLI DATASETS
+    # Process and save a Vivli search results CSV
+    # If needed, update/run/curate `modules/gather_vivli_data.py` independently
+
     # OPTIONAL STEP: DRYAD DATASETS
     # Gather, process, and save Dryad dataset data
     # If needed, update/run/curate `modules/gather_dryad_data.py` independently
