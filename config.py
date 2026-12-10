@@ -37,6 +37,9 @@ TCIA_VERSION = "2026-12-03"         # <-- CHANGE VERSION HERE
 # for the same version. Set a new date to gather fresh results from the API
 ZENODO_VERSION = "2026-12-08"       # <-- CHANGE VERSION HERE
 
+# Date of the Harvard Dataverse search and published metadata snapshot
+DATAVERSE_VERSION = "2026-12-09"    # <-- CHANGE VERSION HERE
+
 # Version of CTD^2 datasets. Not expected to change
 CTD2_VERSION = "2025-12-01"
 
@@ -575,6 +578,21 @@ COLUMN_CONFIGS = {
         # Descriptions keep sanitized HTML like Dryad and TCIA
         'html_tag_cols': ['dataset_title'],
     },
+    'dataverse_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {col: col for col in (
+            'type', 'dataset_uuid', 'dataset_source_repo', 'dataset_title',
+            'description', 'dataset_source_id', 'dataset_source_url', 'PI_name',
+            'GPA', 'dataset_doc', 'dataset_pmid', 'funding_source', 'release_date',
+            'limitations_for_reuse', 'assay_method', 'study_type', 'primary_disease',
+            'participant_count', 'sample_count', 'study_links', 'related_genes',
+            'related_diseases', 'related_terms',
+        )},
+        'list_like_cols': ['PI_name', 'dataset_doc', 'dataset_pmid', 'funding_source',
+                           'assay_method', 'study_type', 'study_links', 'related_terms'],
+        'html_tag_cols': ['dataset_title'],
+    },
     'cedcd_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -1042,6 +1060,43 @@ ZENODO_EXCLUSIONS_CSV = ZENODO_INTERMED_DIR + "zenodo_excluded_records.csv"
 ZENODO_OUTPUT_DIR = OUTPUT_DIR + "zenodo/" + ZENODO_VERSION + "/"
 ZENODO_OUTPUT_PATH = ZENODO_OUTPUT_DIR + "zenodo_datasets.tsv"
 
+# HARVARD DATAVERSE
+
+# Harvard Dataverse Native API. No input file is needed; the search is fully defined here
+DATAVERSE_API_URL = "https://dataverse.harvard.edu/api/v1"
+
+# Harvard Dataverse dataset landing page, opened by persistent ID
+DATAVERSE_DATASET_URL = "https://dataverse.harvard.edu/dataset.xhtml"
+
+# Search API parameters. The saved search records these settings, so changing
+# them requires a new DATAVERSE_VERSION
+DATAVERSE_SEARCH_PARAMS = {
+    'q': '"National Cancer Institute"',  # Exact phrase search
+    'type': 'dataset',
+    'subtree': 'harvard',                # Root collection and its child collections
+    # Only datasets hosted by Harvard Dataverse. Harvested records redirect to
+    # their source repository, so they have no Harvard Dataverse page
+    'fq': 'metadataSource:"Harvard Dataverse"',
+    'sort': 'score',
+    'order': 'desc',
+    'per_page': 100,                     # Maximum page size allowed by the API
+}
+
+# Descriptive User-Agent sent with every Dataverse and PubMed request
+DATAVERSE_USER_AGENT = ("INS-Data/2.x "
+                        "(Cancer dataset gathering for NIH/NCI; "
+                        "+https://github.com/CBIIT/INS-Data)")
+
+# Dataverse intermediates
+DATAVERSE_INTERMED_DIR = INTERMED_DIR + "dataverse/" + DATAVERSE_VERSION + "/"
+DATAVERSE_RAW_JSON_PATH = DATAVERSE_INTERMED_DIR + "dataverse_search_results.json"
+DATAVERSE_VERSIONS_DIR = DATAVERSE_INTERMED_DIR + "published_versions/"
+DATAVERSE_PMID_MAPPING_PATH = DATAVERSE_INTERMED_DIR + "dataverse_pmid_mapping.csv"
+DATAVERSE_INTERMED_CSV = DATAVERSE_INTERMED_DIR + "dataverse_datasets.csv"
+
+# Dataverse outputs
+DATAVERSE_OUTPUT_DIR = OUTPUT_DIR + "dataverse/" + DATAVERSE_VERSION + "/"
+DATAVERSE_OUTPUT_PATH = DATAVERSE_OUTPUT_DIR + "dataverse_datasets.tsv"
 
 # CTD^2
 
@@ -1133,6 +1188,7 @@ URL_HEALTH_TARGETS = {
     # DRYAD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # TCIA_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # ZENODO_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # DATAVERSE_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CTD2_DATASET_OUTPUT_PATH: ['study_links'],
     # RESOURCES_OUTPUT_PATH: ['resource_source_url'],
     # URLs within files with many redundant, templated URLs are omitted by default

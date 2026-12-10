@@ -29,6 +29,7 @@ DATASET_TYPES = {'dbgap_dataset',
                  'dryad_dataset',
                  'tcia_dataset',
                  'zenodo_dataset',
+                 'dataverse_dataset',
                  'ctd2_dataset',
                  'dceg_dataset',
                  'nih_figshare_dataset',
@@ -1001,6 +1002,26 @@ def package_tcia_datasets(df_tcia_datasets, column_configs):
 
 
 
+def package_dataverse_datasets(df_dataverse_datasets, column_configs):
+    """Package Dataverse Datasets data for INS loading."""
+
+    print(f"---\nFinalizing TSV for Dataverse Datasets data...")
+
+    # Standardize and validate data
+    df_dataverse_datasets_output = standardize_data(df_dataverse_datasets, column_configs,
+                                                    datatype='dataverse_dataset')
+
+    # Export as TSV
+    output_filepath = config.DATAVERSE_OUTPUT_PATH
+    os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
+    df_dataverse_datasets_output.to_csv(output_filepath, sep='\t', index=False,
+                                        encoding='utf-8')
+
+    print(f"Done! Final Dataverse Datasets data saved as {output_filepath}.")
+
+    return df_dataverse_datasets_output
+
+
 def package_zenodo_datasets(df_zenodo_datasets, column_configs):
     """Package Zenodo Datasets data for INS loading."""
 
@@ -1675,6 +1696,17 @@ def package_output_data():
         zenodo_datasets_exist = False
         print(f"No Zenodo Datasets file found.")
 
+    # Load Dataverse datasets data
+    # Read as text to keep DOIs, Handles, and PMIDs as-is
+    if os.path.exists(config.DATAVERSE_INTERMED_CSV):
+        dataverse_datasets_exist = True
+        df_dataverse_datasets = pd.read_csv(config.DATAVERSE_INTERMED_CSV, dtype=str,
+                                            keep_default_na=False)
+        print(f"Loaded Dataverse Datasets file from {config.DATAVERSE_INTERMED_CSV}")
+    else:
+        dataverse_datasets_exist = False
+        print(f"No Dataverse Datasets file found.")
+
     # Load DCEG Cohorts curated data
     if os.path.exists(config.DCEG_CURATED_INTERMED_PATH):
         dceg_datasets_exist = True
@@ -1808,6 +1840,9 @@ def package_output_data():
     if zenodo_datasets_exist:
         df_zenodo_datasets_out = package_zenodo_datasets(df_zenodo_datasets,
                                                          column_configs)
+    if dataverse_datasets_exist:
+        df_dataverse_datasets_out = package_dataverse_datasets(df_dataverse_datasets,
+                                                               column_configs)
     if dceg_datasets_exist:
         df_dceg_datasets_out = package_dceg_datasets(df_dceg_datasets, column_configs)
     if nih_figshare_datasets_exist:
@@ -1849,6 +1884,7 @@ def package_output_data():
         (dryad_datasets_exist, 'dryad_dataset', config.DRYAD_OUTPUT_PATH),
         (tcia_datasets_exist, 'tcia_dataset', config.TCIA_OUTPUT_PATH),
         (zenodo_datasets_exist, 'zenodo_dataset', config.ZENODO_OUTPUT_PATH),
+        (dataverse_datasets_exist, 'dataverse_dataset', config.DATAVERSE_OUTPUT_PATH),
         (dceg_datasets_exist, 'dceg_dataset', config.DCEG_OUTPUT_PATH),
         (nih_figshare_datasets_exist, 'nih_figshare_dataset',
          config.NIH_FIGSHARE_OUTPUT_PATH),

@@ -85,6 +85,10 @@ def main():
     # Gather, process, and save Zenodo dataset data
     # If needed, update/run/curate `modules/gather_zenodo_data.py` independently
 
+    # OPTIONAL STEP: HARVARD DATAVERSE DATASETS
+    # Gather, process, and save Harvard Dataverse dataset data
+    # If needed, update/run/curate `modules/gather_dataverse_data.py` independently
+
     # OPTIONAL STEP: CTD^2 DATASETS AND FILES
     # Process, map, and save CTD^2 datasets and files. Unlikely to change often.
     # Run only when needed to reassign UUIDs and/or remap files to datasets
