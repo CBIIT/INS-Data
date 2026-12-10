@@ -1143,6 +1143,30 @@ def package_mendeley_datasets(df_mendeley_datasets, column_configs):
 
     print(f"---\nFinalizing TSV for Mendeley Datasets data...")
 
+    df_mendeley_datasets = df_mendeley_datasets.copy()
+    doi_parts = df_mendeley_datasets['dataset_source_id'].str.extract(
+        r'^10\.17632/([a-z0-9]+)\.([1-9][0-9]*)$')
+    invalid = doi_parts.isna().any(axis=1)
+    if invalid.any():
+        raise ValueError(
+            "Expected versioned Mendeley DOI in dataset_source_id: "
+            f"{df_mendeley_datasets.loc[invalid, 'dataset_source_id'].tolist()}")
+    df_mendeley_datasets['dataset_source_url'] = (
+        'https://data.mendeley.com/datasets/' + doi_parts[0] + '/' + doi_parts[1])
+    if 'study_links' not in df_mendeley_datasets:
+        df_mendeley_datasets['study_links'] = ''
+    df_mendeley_datasets['study_links'] = [
+        ';'.join(dict.fromkeys(
+            [f'https://doi.org/{doi}']
+            + [link.strip() for link in links.split(';') if link.strip()]))
+        for doi, links in zip(df_mendeley_datasets['dataset_source_id'],
+                              df_mendeley_datasets['study_links'].fillna(''))
+    ]
+    # Keep scientific symbols in the ASCII-only description field.
+    df_mendeley_datasets['description'] = df_mendeley_datasets['description'].map(
+        lambda value: value.encode('ascii', 'xmlcharrefreplace').decode()
+        if isinstance(value, str) else value)
+
     namespace = uuid.UUID('12345678-1234-5678-1234-567812345678')
 
     def generate_mendeley_uuid(row):

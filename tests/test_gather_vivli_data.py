@@ -61,6 +61,9 @@ def raw_rows():
     }
     cohort = dict(row, NCTID='NCT00341705', Phase='None', **{
         'Number Enrolled': '0', 'Ages Eligible For Study': '21 Years and younger',
+        'Additional Information': (
+            'This study cannot be shared with institutions located in or '
+            'in affiliation with countries of concern.'),
         'Other Resources for Study': '',
         'VivliURL': 'https://search.vivli.org/studyDetails/fromSearch/def'})
     return [row, cohort]
@@ -133,6 +136,12 @@ class TestGatherVivliData:
         assert trial['related_diseases'] == 'Anemia, Aplastic;Colon Cancer'
         assert trial['related_terms'] == 'diet, fat-restricted;edrecolomab'
         assert trial['primary_disease'] == 'Not Reported'
+        assert trial['limitations_for_reuse'] == (
+            'Data available only in secure research environment')
+        assert cohort['limitations_for_reuse'] == (
+            'Data available only in secure research environment '
+            'This study cannot be shared with institutions located in or '
+            'in affiliation with countries of concern.')
         assert (trial['study_type'], cohort['study_type']) == ('Clinical Trial', '')
         assert (trial['participant_count'], cohort['participant_count']) == ('2100', '')
         assert (trial['dataset_minimum_age_at_baseline'],
@@ -157,4 +166,5 @@ class TestGatherVivliData:
         assert saved['type'].tolist() == ['dataset', 'dataset']
         assert saved['participant_count'].tolist() == ['2100', '']
         assert saved['dataset_minimum_age_at_baseline'].tolist() == ['18', '']
+        assert 'countries of concern' in saved.iloc[1]['limitations_for_reuse']
         assert qa.call_args.args[0] == [('vivli_dataset', str(output_path))]

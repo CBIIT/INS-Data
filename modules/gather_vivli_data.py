@@ -122,7 +122,10 @@ def gather_vivli_data():
     df['dataset_source_url'] = df_raw['VivliURL']
     df['funding_source'] = df_raw['Lead Sponsor Agency']
     df['release_date'] = df_raw['Study Posted Date']
-    df['limitations_for_reuse'] = df_raw['Data Accessibility']
+    df['limitations_for_reuse'] = df_raw[
+        ['Data Accessibility', 'Additional Information']].apply(
+            lambda row: ' '.join(value.strip() for value in row if value.strip()),
+            axis=1)
     df['related_diseases'] = df_raw['Condition or Disease'].map(split_vivli_list)
     df['related_terms'] = df_raw['Intervention/Treatment'].map(split_vivli_list)
 

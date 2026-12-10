@@ -760,10 +760,12 @@ COLUMN_CONFIGS = {
             'primary_disease': 'primary_disease',
             'related_genes': 'related_genes',
             'related_terms': 'related_terms',
+            'study_links': 'study_links',
         },
         'list_like_cols': ['PI_name', 'POC_name', 'dataset_pmid',
                            'funding_source', 'assay_method',
-                           'primary_disease', 'related_genes', 'related_terms'],
+                           'primary_disease', 'related_genes', 'related_terms',
+                           'study_links'],
         'html_tag_cols': None,
     },
     'nccr_dataset': {

@@ -386,7 +386,7 @@ The gather writes `vivli_datasets.csv` to `data/01_intermediate/vivli/{version}/
 | `dataset_source_repo`, `dataset_source_id`, `dataset_source_url` | `Vivli`; `NCTID` (e.g. `NCT00002968`); `VivliURL` study page. |
 | `dataset_uuid` | UUID5 in the shared INS namespace, named `Vivli\|\|<NCT ID>`. |
 | `dataset_title`, `description` | `Title`; `Brief Summary`. |
-| `funding_source`, `limitations_for_reuse`, `release_date` | `Lead Sponsor Agency`; `Data Accessibility`; `Study Posted Date` as `YYYY-MM-DD`. |
+| `funding_source`, `limitations_for_reuse`, `release_date` | `Lead Sponsor Agency`; `Data Accessibility` plus `Additional Information` (including sharing restrictions); `Study Posted Date` as `YYYY-MM-DD`. |
 | `study_type`, `participant_count` | `Clinical Trial` when a `Phase` is listed, otherwise blank; `Number Enrolled`, blank when 0. |
 | `study_links` | `Primary DOI`, `Primary Registry URL` (ClinicalTrials.gov), and `Other Resources for Study`. |
 | `related_diseases`, `related_terms` | `Condition or Disease`; `Intervention/Treatment`. Vivli separates items with bare commas, so only commas without a following space split items (e.g. `Anemia, Aplastic` stays whole). |
@@ -865,6 +865,8 @@ The output retains all 17 curated columns, including `institute`, `PI_name`, `PO
 [Mendeley Data](https://data.mendeley.com/) datasets are included in INS as a curated-only source, with no API gathering step or processing module. Records are curated from the Mendeley Data search UI, filtered by type `Dataset` and funder `National Institutes of Health` with the search `Cancer`, then reviewed by hand. Place `mendeley_datasets.tsv` in `data/01_intermediate/mendeley/{version}/` and update `MENDELEY_VERSION` in `config.py` to match. Packaging writes `mendeley_datasets_clean.tsv` to `data/02_output/mendeley/{version}/`.
 
  `dataset_source_id` is the versioned Mendeley DOI (e.g. `10.17632/t4k5kj3cxr.1`), and `dataset_uuid` is UUID5 generated from `dataset_source_repo||dataset_source_id`.
+
+Packaging constructs `dataset_source_url` as the version-specific Mendeley page (e.g. `https://data.mendeley.com/datasets/t4k5kj3cxr/1`) and puts the DOI resolver URL first in `study_links`, retaining other curated links without duplicates. The curated input may omit `study_links`. Invalid or unversioned Mendeley DOIs raise an error rather than producing an incorrect URL. Non-ASCII description characters are preserved as numeric HTML references so scientific symbols and units survive INS's ASCII-only description processing.
 
 ### NCCR Data Platform
 
