@@ -1052,6 +1052,7 @@ CEDCD_INTERMED_CSV = CEDCD_INTERMED_DIR + "cedcd_datasets.csv"
 # CEDCD outputs
 CEDCD_OUTPUT_DIR = OUTPUT_DIR + "cedcd/" + CEDCD_VERSION + "/"
 CEDCD_OUTPUT_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets.tsv"
+CEDCD_OUTPUT_CURATED_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets_curated.tsv"
 
 
 # VIVLI
@@ -1263,6 +1264,78 @@ else:
         glob.glob(_resource_pattern, root_dir=RESOURCES_OUTPUT_DIR),
         default=_resource_pattern)
 
+
+
+# DATA LOADING VALIDATION REPORT
+# Explicit load manifest: count final load files, not every packaging alternative.
+# Report sections follow this order.
+OUTPUT_REPORT_FILES = {
+    "Programs": [PROGRAMS_OUTPUT_PATH],
+    "Resources": [RESOURCES_OUTPUT_PATH],
+    "Datasets": [
+        GEO_OUTPUT_PATH,
+        SRA_OUTPUT_PATH,
+        CEDCD_OUTPUT_CURATED_PATH,
+        CTD2_DATASET_CURATED_LOCKED_PATH,
+        DATAVERSE_OUTPUT_PATH,
+        DBGAP_OUTPUT_CURATED_CLEANED,
+        DBGAP_SUBSET_CLONES_OUTPUT_PATH,
+        DCEG_OUTPUT_PATH,
+        DCTD_OUTPUT_PATH,
+        DRYAD_OUTPUT_PATH,
+        MENDELEY_OUTPUT_PATH,
+        NCCR_OUTPUT_PATH,
+        NIH_FIGSHARE_OUTPUT_PATH,
+        TCIA_OUTPUT_PATH,
+        VIVLI_OUTPUT_PATH,
+        ZENODO_OUTPUT_PATH,
+    ],
+    "Projects": [PROJECTS_OUTPUT_PATH],
+    "Grants": [GRANTS_OUTPUT_PATH],
+    "Publications": [PUBLICATIONS_OUTPUT_PATH],
+    "Filedata": [CTD2_FILE_OUTPUT_PATH],
+}
+OUTPUT_REPORT_ID_COLUMNS = {
+    "Programs": "program_id",
+    "Resources": "resource_uuid",
+    "Datasets": "dataset_uuid",
+    "Projects": "project_id",
+    "Grants": "grant_id",
+    "Publications": "pmid",
+    "Filedata": "file_id",
+}
+OUTPUT_REPORT_VERSION_KEYS = {
+    "Programs": (
+        "ICITE_VERSION",
+        "OVERRIDE_DATE",
+        "QUALTRICS_TYPE",
+        "QUALTRICS_VERSION",
+        "TIMESTAMP",
+    ),
+    "Datasets": (
+        "CEDCD_VERSION",
+        "CTD2_VERSION",
+        "DATAVERSE_VERSION",
+        "DBGAP_CSV_VERSION",
+        "DBGAP_PREVIOUS_VERSION",
+        "DCEG_COHORTS_VERSION",
+        "DCTD_VERSION",
+        "DRYAD_VERSION",
+        "IOTN_CATALOG_VERSION",
+        "MENDELEY_VERSION",
+        "NCCR_VERSION",
+        "NIH_FIGSHARE_VERSION",
+        "TCIA_VERSION",
+        "VIVLI_VERSION",
+        "ZENODO_VERSION",
+    ),
+    "Resources": ("RESOURCES_VERSION",),
+    "Filedata": ("CTD2_VERSION",),
+}
+OUTPUT_REPORT_PATH = (
+    "reports/ins_dataloading_validation/ins_dataloading_validation_report_"
+    + datetime.now().strftime("%Y-%m-%d") + ".txt"
+)
 
 
 # ---

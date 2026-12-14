@@ -1006,6 +1006,47 @@ python modules/build_validation_file.py
 5. **Format and save all tables to Excel as separate tabs**
     - Excel file is saved in the versioned `reports/` directory with a timestamp noting when it was generated
 
+### Data Loading Count Report
+
+After packaging and any manual curation, run this lightweight, independent report
+from the repository root:
+
+```bash
+python -m modules.build_output_report
+```
+
+The report is saved to
+`reports/ins_dataloading_validation/ins_dataloading_validation_report_YYYY-MM-DD.txt`,
+using the generation date (not the gathering override date). Rerunning on the same
+day replaces that day's report. It reads only the final TSVs listed in
+`OUTPUT_REPORT_FILES` in `config.py`; `OUTPUT_REPORT_PATH` controls the report path.
+
+- Starts with the expected number of TSV files and the number of distinct load types.
+- Shows `row_count` and `unique_ids` by load type (`program`, `resource`, `dataset`,
+  `project`, `grant`, `publication`, and `file`), with totals at the bottom. Top-level
+  `unique_ids` sums each file's distinct-ID count, retaining duplicates across files
+  (including subset clones). This section is also printed to the console.
+- Shows an aligned per-file table with `type`, `filename`, `dataset_source_repo`,
+  `row_count`, and `unique_ids` columns. Dataset filenames repeat for each repository;
+  IDs are distinct within each file/repository group. Non-dataset files use `NA`,
+  blank repositories use `(blank)`, and header-only datasets use `(no rows)`.
+- Groups version settings by category. The input list shows each path once, with
+  aligned labels and paths and dataset repositories in the label (for example,
+  `Datasets/CRDC, GDC`). The file breakdown and input list are ordered Programs,
+  Projects, Grants, Publications, Filedata, Resources, then Datasets alphabetically
+  by repository label.
+- Flags missing or unreadable files, marks affected totals incomplete, and exits
+  with code 1 after saving the report. Complete reports exit with code 0.
+
+Row counts exclude headers and include duplicate IDs. Unique-ID counts exclude
+blank IDs and use `OUTPUT_REPORT_ID_COLUMNS`: `program_id`, `resource_uuid`,
+`dataset_uuid`, `project_id`, `grant_id`, `pmid`, and `file_id`, respectively.
+These are expected counts, not automatically retrieved post-load counts.
+Compare them manually with the loaded data. The manifest uses `sra_datasets.tsv`,
+the manually curated `cedcd_datasets_curated.tsv` (`CEDCD_OUTPUT_CURATED_PATH`), and
+`ctd2_datasets_curated.tsv`, rather than their alternative packaging outputs.
+Resources use the configured pinned version or newest processed TSV.
+
 ## Check URL Health
 
 **This independent QA step checks the external links in output TSVs before they are loaded to the site.** Broken or suspicious URLs are reported as Red / Yellow / Green so they can be fixed at the source.
