@@ -1,0 +1,59 @@
+iotn_file_row,source,dataset_source_id,title,status,note,iotn_version
+2,dbGaP,phs000452,Melanoma Genome Sequencing Project,added,,20261124
+3,dbGaP,phs001173,National Cancer Institute (NCI) Head and Neck Cancer Study,in_ins,,20261124
+4,dbGaP,phs001534,Pathways Study,in_ins,,20261124
+5,dbGaP,phs001657,Functional Genomic Landscape of Acute Myeloid Leukemia,in_ins,,20261124
+6,dbGaP,phs001807,InTEAM Consortium - Alcoholic Hepatitis,added,,20261124
+7,dbGaP,phs001825,Study of 5'UTR Mutations in Prostate Cancer,in_ins,,20261124
+8,dbGaP,phs001853,Liquid Biopsy Versus Tissue Biopsy to Assess Acquired Resistance and Tumor Heterogeneity in Gastrointestinal Cancers,in_ins,,20261124
+9,dbGaP,phs001939,Count Me In - The Metastatic Prostate Cancer Project: A Patient-Driven Research Initiative to Accelerate Metastatic Prostate Cancer Research,in_ins,,20261124
+10,dbGaP,phs001988,Molecular Characterization of Prostate Cancer Specimens by Bulk and Single Cell Analysis,in_ins,,20261124
+11,dbGaP,phs002065,Integrative Somatic and Germline Molecular Characterization of Genitourinary Cancers,in_ins,,20261124
+12,dbGaP,phs002683,Combined Tumor and Immune Signals From Genomes or Transcriptomes Predict Outcomes of Checkpoint Inhibition in Melanoma,in_ins,,20261124
+13,dbGaP,phs002818,Intercepting Progression from Pre-Invasive to Invasive Lung Adenocarcinoma,in_ins,,20261124
+14,GEO,GSE128476,Papillomavirus-Colonized Murine Skin Confers Cancer Resistance,in_ins,,20261124
+15,GEO,GSE147067,Analysis of transcriptional changes induced in PyMT breast tumor by TSLP stimulated CD4+ T cells,in_ins,,20261124
+16,GEO,GSE147106,Analysis of transcriptional changes induced in TSLP in CD4+ T cells,in_ins,,20261124
+17,GEO,GSE147626,Deletion of Glutathione S-Transferase Omega 1 Activates Type I Interferon Genes and Downregulates Tissue Factor,in_ins,,20261124
+18,GEO,GSE156117,Analysis of the effect of TSLP stimulated CD4+T cells on epigenetic markers in PyMT primary tumors,in_ins,,20261124
+19,GEO,GSE173353,Dual BTK/SYK inhibition with CG-806 disrupts B-cell receptor and Bcl-2 signaling networks in mantle cell lymphoma,added,,20261124
+20,GEO,GSE175744,Recurrent frameshift neoantigen vaccine elicits protective immunity with reduced tumor burden and improved overall survival in a Lynch syndrome mouse model,in_ins,,20261124
+21,GEO,GSE193725,Global evolution of the tumor microenvironment associated with progression from preinvasive/minimally invasive to invasive human lung adenocarcinoma,in_ins,,20261124
+22,GEO,GSE199240,Inactivation of the splicing factor RBM10 limits EGFR targeted therapy response in EGFR mutant lung cancer,in_ins,,20261124
+23,GEO,GSE210704,Gene expression profile at single cell level of FACS sorted CD8+ T cells from subcutaneous MC38 tumors from WT and Susd2-/- mice,in_ins,,20261124
+24,GEO,GSE212179,Gene expression profile magnetic beads sorted CD8+ T cells from naïve splenocytes and OVA257-264 peptide activated splenocytes from WT and Susd2-/- OT-I mice,in_ins,,20261124
+25,GEO,GSE214000,RNA sequencing on the PyMt cell line after culture with test versus control CD4+ T supernatants,in_ins,,20261124
+26,GEO,GSE220667,PyMT breast cancer treatment with ethanol versus calcipotriol,in_ins,,20261124
+27,GEO,GSE224707,Identification and Validation of Frameshift Neoantigens for Mismatch-Repair Deficient Lynch Syndrome,in_ins,,20261124
+28,GEO,GSE237536,Effect of carcinogen exposure on gene expression of tumor-associated macrophages,in_ins,,20261124
+29,GEO,GSE238156,FLT3-ITD mutation expands dendritic cells and alters CD4+ T cells in acute myeloid leukemia,in_ins,,20261124
+30,GEO,GSE248378,Neoadjuvant durvalumab plus radiation versus durvalumab alone in stages I-III non-small cell lung cancer: survival outcomes and molecular correlates of a randomized phase II trial,in_ins,,20261124
+31,GEO,GSE253564,Features associated with enhanced proliferation define lung tumors that respond to dual immune checkpoint and radiation therapy,in_ins,,20261124
+32,GEO,GSE262030,Pharmacogenomic synthetic lethal screens reveal hidden vulnerabilities and new therapeutic approaches for treatment of NF1-associated tumor,in_ins,,20261124
+33,GEO,GSE301392,Elucidating the Mechanisms of SA-4-1BBL Immunoprevention Through Advanced Informatics Approaches,added,,20261124
+34,GEO,GSE306088,Microbiome Modulation Uncouples Efficacy and Toxicity Induced by Programmed Death-1/Programmed Death-Ligand1 Blockade in multiple myeloma,in_ins,,20261124
+35,GEO,GSE310041,Bulk RNA-Seq of head and neck squamous cell carcinomas,in_ins,,20261124
+36,GEO,GSE311602,A High-Fiber Plant-Based Diet Delays Progression to Myeloma in Precursor Disorders,in_ins,,20261124
+37,GEO,GSE97975,Extra deep sequencing of GL261 and LLC1 murine cell lines for the purpose of fusion detection,in_ins,,20261124
+38,SRA,SRP104270,Extra deep sequencing of GL261 and LLC1 murine cell lines for the purpose of fusion detection,in_ins,,20261124
+39,SRA,SRP188729,Papillomavirus-Colonized Murine Skin Confers Cancer Resistance,in_ins,,20261124
+40,SRA,SRP252995,Analysis of transcriptional changes induced in PyMT breast tumor by TSLP stimulated CD4+ T cells,in_ins,,20261124
+41,SRA,SRP253079,Analysis of transcriptional changes induced in TSLP in CD4+ T cells,in_ins,,20261124
+42,SRA,SRP254303,Deletion of Glutathione S-Transferase Omega 1 Activates Type I Interferon Genes and Downregulates Tissue Factor,in_ins,,20261124
+43,SRA,SRP277218,Analysis of the effect of TSLP stimulated CD4+T cells on epigenetic markers in PyMT primary tumors,in_ins,,20261124
+44,SRA,SRP321772,Recurrent frameshift neoantigen vaccine elicits protective immunity with reduced tumor burden and improved overall survival in a Lynch syndrome mouse model,in_ins,,20261124
+45,SRA,SRP355108,Global evolution of the tumor microenvironment associated with progression from preinvasive/minimally invasive to invasive human lung adenocarcinoma,in_ins,,20261124
+46,SRA,SRP358319,"Lineage Recording Reveals the Phylodynamics, Plasticity and Paths of Tumor Evolution",added,,20261124
+47,SRA,SRP365464,Inactivation of the splicing factor RBM10 limits EGFR targeted therapy response in EGFR mutant lung cancer,in_ins,,20261124
+48,SRA,SRP390411,Gene expression profile at single cell level of FACS sorted CD8+ T cells from subcutaneous MC38 tumors from WT and Susd2-/- mice,in_ins,,20261124
+49,SRA,SRP394464,Gene expression profile magnetic beads sorted CD8+ T cells from naïve splenocytes and OVA257-264 peptide activated splenocytes from WT and Susd2-/- OT-I mice,in_ins,,20261124
+50,SRA,SRP399192,RNA sequencing on the PyMt cell line after culture with test versus control CD4+ T supernatants,in_ins,,20261124
+51,SRA,SRP412399,PyMT breast cancer treatment with ethanol versus calcipotriol,in_ins,,20261124
+52,SRA,SRP421319,Identification and Validation of Frameshift Neoantigens for Mismatch-Repair Deficient Lynch Syndrome,in_ins,,20261124
+53,SRA,SRP432146,Combined Genomic and Transcriptomic Analysis of Lynch Syndrome Colorectal Neoplasia Identifies Recurrent Shared Mutated Neoantigens for Immune Interception,in_ins,,20261124
+54,SRA,SRP449872,Effect of carcinogen exposure on gene expression of tumor-associated macrophages,in_ins,,20261124
+55,SRA,SRP451189,FLT3-ITD mutation expands dendritic cells and alters CD4+ T cells in acute myeloid leukemia,in_ins,,20261124
+56,SRA,SRP473276,Neoadjuvant durvalumab plus radiation versus durvalumab alone in stages I-III non-small cell lung cancer: survival outcomes and molecular correlates of a randomized phase II trial,in_ins,,20261124
+57,SRA,SRP484548,Features associated with enhanced proliferation define lung tumors that respond to dual immune checkpoint and radiation therapy,in_ins,,20261124
+58,SRA,SRP496707,Pharmacogenomic synthetic lethal screens reveal hidden vulnerabilities and new therapeutic approaches for treatment of NF1-associated tumor,in_ins,,20261124
+59,SRA,SRP610542,Microbiome Modulation Uncouples Efficacy and Toxicity Induced by Programmed Death-1/Programmed Death-Ligand1 Blockade in multiple myeloma,in_ins,,20261124

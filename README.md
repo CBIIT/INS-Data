@@ -57,17 +57,23 @@ The INS Data Gathering workflow consists of the following steps designed to run 
 4. [Gather Publications](#gather-publications)
 5. [Gather GEO Datasets](#gather-geo-datasets)
 6. [Gather SRA Datasets](#gather-sra-datasets)
-7. [Process CEDCD Cohorts](#gather-cedcd-datasets)
-8. [Package Data](#package-data)
-9. [Validate Data](#validate-data)
+7. [Package Data](#package-data)
+8. [Validate Data](#validate-data)
 
 The workflow is supported by additional, independent steps run as needed:
 
+- [Process CEDCD Cohorts](#gather-cedcd-datasets)
+- [Process Vivli Datasets](#gather-vivli-datasets)
+- [Gather Dryad Datasets](#gather-dryad-datasets)
+- [Gather Harvard Dataverse Datasets](#gather-harvard-dataverse-datasets)
 - [Process CTD^2 Datasets](#process-ctd2-datasets)
 - [Gather dbGaP Datasets](#gather-dbgap-datasets)
+- [Gather TCIA Datasets](#gather-tcia-datasets)
+- [Gather Zenodo Datasets](#gather-zenodo-datasets)
 - [Merge Curated dbGaP Datasets](#merge-curated-dbgap-datasets)
 - [Generate dbGaP Subset Clones](#generate-dbgap-subset-clones)
-- [Process Curated Sources (DCEG Cohorts, NCCR, DCTD)](#process-curated-sources)
+- [Apply IOTN Catalog Tags](#apply-iotn-catalog-tags)
+- [Process Curated Sources (DCEG Cohorts, NIH Figshare, Mendeley Data, NCCR, DCTD)](#process-curated-sources)
 - [Curate Resources](#curate-resources)
 - [Check URL Health](#check-url-health)
 
@@ -341,7 +347,7 @@ python modules/gather_sra_data.py
 All CEDCD cohort processing is handled within the `gather_cedcd_data.py` module and can be run as an independent process with the command:
 
 ```bash
-python modules/gather_cedcd_data.py
+python modules/gather_cedcd_data
 ```
 
 1. **Load CEDCD cohort metadata**
@@ -361,6 +367,238 @@ python modules/gather_cedcd_data.py
 
 5. **Save intermediate output**
     - Saves the processed cohort data as `cedcd_datasets.csv` in the intermediate data directory for downstream use and final packaging.
+
+## Gather Vivli Datasets
+
+**This step processes a CSV of clinical studies downloaded from the [Vivli](https://search.vivli.org/) search page. Studies are included as datasets in INS and are not enriched by APIs or other external resources.**
+
+The input CSV is downloaded from the Vivli search UI with the Sponsor Type filter `NIH` and the search `Cancer OR Oncology`. Save it as `data/00_input/vivli/vivli_raw_datasets_{YYYYMMDD}.csv` and set `VIVLI_VERSION` in `config.py` to the same date as `YYYY-MM-DD`. Review the results before processing, because the search also matches non-cancer studies that mention cancer. For the 2026-12-10 download, 5 of 20 studies were removed from the raw CSV by hand: NCT00288626, NCT00104299, NCT00320606, NCT00135694, and NCT00006164.
+
+```bash
+python -m modules.gather_vivli_data
+python -m modules.package_output_data
+```
+
+The gather writes `vivli_datasets.csv` to `data/01_intermediate/vivli/{version}/`, and packaging writes `vivli_datasets.tsv` to `data/02_output/vivli/{version}/`.
+
+| INS field(s) | Vivli mapping |
+|---|---|
+| `dataset_source_repo`, `dataset_source_id`, `dataset_source_url` | `Vivli`; `NCTID` (e.g. `NCT00002968`); `VivliURL` study page. |
+| `dataset_uuid` | UUID5 in the shared INS namespace, named `Vivli\|\|<NCT ID>`. |
+| `dataset_title`, `description` | `Title`; `Brief Summary`. |
+| `funding_source`, `limitations_for_reuse`, `release_date` | `Lead Sponsor Agency`; `Data Accessibility` plus `Additional Information` (including sharing restrictions); `Study Posted Date` as `YYYY-MM-DD`. |
+| `study_type`, `participant_count` | `Clinical Trial` when a `Phase` is listed, otherwise blank; `Number Enrolled`, blank when 0. |
+| `study_links` | `Primary DOI`, `Primary Registry URL` (ClinicalTrials.gov), and `Other Resources for Study`. |
+| `related_diseases`, `related_terms` | `Condition or Disease`; `Intervention/Treatment`. Vivli separates items with bare commas, so only commas without a following space split items (e.g. `Anemia, Aplastic` stays whole). |
+| `dataset_minimum_age_at_baseline`, `dataset_maximum_age_at_baseline` | Bounds of `Ages Eligible For Study` (e.g. `18 Years and older` sets only the minimum). |
+
+`primary_disease` is `Not Reported`; `PI_name`, `GPA`, `dataset_doc`, `dataset_pmid`, `assay_method`, `sample_count`, and `related_genes` are left blank.
+
+## Gather Dryad Datasets
+
+**This step gathers dataset metadata from [Dryad](https://datadryad.org/), a repository for research data, using the [Dryad API](https://datadryad.org/api/v2/docs/). It takes no input files. The search is fixed in `config.py` to datasets affiliated with the National Institutes of Health (ROR `https://ror.org/01cwqze88`) that match the search term `Cancer`.**
+
+### Dryad Dataset Workflow
+
+All Dryad dataset processing is handled within the `gather_dryad_data.py` module and can be run as an independent process with the command:
+
+```bash
+python modules/gather_dryad_data
+```
+
+1. **Search the Dryad API**
+    - Pages through the [search endpoint](https://datadryad.org/api/v2/search?org=https%3A%2F%2Fror.org%2F01cwqze88&q=Cancer) (`DRYAD_ORG_ROR` and `DRYAD_SEARCH_TERM` in `config.py`), retrying on rate limiting and server errors.
+    - Saves the raw API results as `dryad_search_results.json` in the versioned intermediate directory (`data/01_intermediate/dryad/{DRYAD_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `DRYAD_VERSION` in `config.py` to gather a fresh copy.
+
+2. **Map primary article DOIs to PMIDs**
+    - Dryad does not provide PMIDs. The DOI of each related `primary_article` is searched in PubMed with NCBI E-utilities, and a PMID is kept only when the DOI matches exactly one PubMed record.
+    - Saves the lookups as `dryad_pmid_mapping.csv` so later runs search only new DOIs. Using an NCBI API key in `.env` speeds this up (see [How to Use this Repository](#how-to-use-this-repository)).
+
+3. **Link to NCI funding and DOCs**
+    - Extracts NCI core project IDs from the free-text funder award numbers (e.g. `5R01CA237037-05` becomes `R01CA237037`) and uses them as `funding_source`. Awards with CA institute codes are kept whichever funder was entered; awards that cannot be parsed are left in the `funders_raw` column of the intermediate file.
+    - Links core projects to INS projects, programs, and NCI Divisions, Offices, and Centers (DOCs) to fill `dataset_doc` when the project and program intermediates exist. Datasets without a match stay blank, since many awards are not in the INS projects.
+    - All search results are kept by default. Set `DRYAD_NCI_FUNDED_ONLY = True` in `config.py` to keep only datasets with an NCI funder or CA award number.
+
+4. **Map to the INS dataset data model**
+    - Adds standardized columns like UUIDs (deterministic UUID5 of the DOI), URLs, type, and repository name.
+    - Maps Dryad fields: `title` to `dataset_title`, `abstract` to `description`, all authors to `PI_name`, `publicationDate` to `release_date`, keywords to `related_terms`, and related works to `study_links`. Dryad does not provide fields like `study_type`, `participant_count`, `assay_method`, or `limitations_for_reuse`, so these are left blank. `primary_disease` is set to `Not Reported`.
+
+5. **Save intermediate output**
+    - Saves the processed data as `dryad_datasets.csv` in the intermediate data directory. Extra troubleshooting columns (e.g. `funders_raw`, `nci_funded`) are removed during packaging.
+    - Final packaging writes `dryad_datasets.tsv` to `data/02_output/dryad/{DRYAD_VERSION}/`.
+
+## Gather Harvard Dataverse Datasets
+
+This optional workflow gathers published dataset metadata from the
+[Harvard Dataverse](https://dataverse.harvard.edu/) API. No input file is used - the default [API search](https://dataverse.harvard.edu/api/v1/search?q=%22National%20Cancer%20Institute%22&type=dataset&subtree=harvard&fq=metadataSource:%22Harvard%20Dataverse%22&sort=score&order=desc)
+matches the exact phrase `"National Cancer Institute"` in the Harvard collection and its
+children, filtered by datasets and by the `Harvard Dataverse` metadata source. Records Harvard
+harvests from other repositories (e.g. ICPSR, Odum, Borealis) are excluded because their
+Harvard Dataverse pages redirect to the source repository.
+
+```bash
+python modules/gather_dataverse_data.py
+python modules/package_output_data.py
+```
+
+Set `DATAVERSE_SEARCH_PARAMS` and the snapshot date `DATAVERSE_VERSION` in `config.py`.
+Use a **new version** to refresh the APIs or change the search. The gatherer pages through
+the [Search API](https://guides.dataverse.org/en/latest/api/search.html), then requests the
+latest published version from the [Native API](https://guides.dataverse.org/en/latest/api/native-api.html)
+by numeric entity ID, without requesting file metadata. It checks the persistent ID and
+version against the search hit. Incomplete pages, repeated entity IDs or DOIs, non-DOI
+persistent IDs, or a version that changed mid-gather stop the run rather than produce a
+partial CSV.
+
+Under `data/01_intermediate/dataverse/<version>/`, `dataverse_search_results.json` and
+`published_versions/` cache the search and individual detail responses locally (git-ignored).
+A rerun resumes missing detail requests; completed snapshots need no Dataverse calls.
+The gatherer is independent of the other dataset gatherers and prints progress for
+searching, published metadata validation, formatting, PubMed/DOC enrichment, and saving.
+`dataverse_pmid_mapping.csv` saves article DOI lookups (`doi`, `pmid`, `pubmed_matches`) so later
+runs search only new DOIs. A PMID is kept only when the DOI matches one PubMed record that lists
+the same DOI. Failed searches and missing or unusable PubMed summaries are not saved as misses;
+those DOIs are searched again on the next run.
+The gather produces `dataverse_datasets.csv`; normal packaging writes the INS TSV to
+`data/02_output/dataverse/<version>/dataverse_datasets.tsv`. Intermediate-only columns
+identify the source collection, selected entity/version, article DOIs submitted for lookup,
+and mapped programs.
+
+| INS field(s) | Dataverse mapping |
+|---|---|
+| `dataset_source_repo`, `dataset_source_id`, `dataset_source_url` | `Dataverse`; bare DOI as published (e.g. `10.7910/DVN/OZPNEA`); the Harvard Dataverse landing page opened by persistent ID (e.g. `https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/OZPNEA`). |
+| `dataset_uuid` | UUID5 in the shared INS namespace, named `Dataverse\|\|doi:<DOI>`. DOIs are lowercased for identity only. |
+| `dataset_title`, `description`, `PI_name` | Citation title, sanitized rich-text descriptions, and author names as supplied, including organizations. Search metadata is a fallback. Missing descriptions get a Dataverse-specific placeholder. |
+| `release_date` | Complete publication date or, failing that, a complete source distribution date, formatted `MM/DD/YYYY`. Production, deposit, and release timestamps are not substituted. |
+| `limitations_for_reuse` | Reported license, terms of use/access, restrictions, conditions, and citation requirements. Missing terms are not evidence of open access. |
+| `dataset_pmid`, `study_links` | Related publication identifiers, PubMed links, and explicitly labeled PMIDs; article DOIs without direct PMIDs are resolved through PubMed only on a single result with a matching DOI. The dataset DOI is not searched. Links start with the dataset's own `https://doi.org/` link, then publication links, then URLs from related materials, related datasets, alternative URLs, and data sources. |
+| `funding_source`, `dataset_doc` | NCI core projects from structured grant numbers, using the Zenodo award rules. Local INS project/program intermediates supply DOCs when available; unmatched DOCs stay blank. |
+| `related_terms`, `study_type`, `assay_method` | Subjects, keywords, topics, kinds of data, and CAFE dataset terms; explicit biomedical study design or social-science time method; reported assay technologies and measurements. |
+
+`primary_disease` is `Not Reported`; `GPA`, gene/disease lists, and participant/sample
+counts are left blank rather than inferred. In particular, a file count or target sample
+size is not an observed sample count.
+
+## Gather TCIA Datasets
+
+TCIA is a standalone, dataset-level source, independent of Qualtrics. Each visible
+[Dataset Explorer](https://www.cancerimagingarchive.net/dataset-explorer/) Collection
+or Analysis Result is one INS `dataset` with `dataset_source_repo = TCIA`. No image,
+file-level, or participant records are downloaded. The 2026-12-03 snapshot contains
+239 Collections and 54 Analysis Results; future releases use the totals the API
+reports rather than a hard-coded count.
+
+From the repository root, with the project requirements installed:
+
+```bash
+python -m modules.gather_tcia_data
+python -m modules.package_output_data
+```
+
+The gatherer reads [TCIA's WordPress API](https://cancerimagingarchive.net/api/v2/collections/?page=1&per_page=1&v=1)
+(`collections/` and `analysis-results/`, `v=1` for full text), enriches each DOI
+from [DataCite](https://api.datacite.org/), and looks up PMIDs for cited
+publications with [NCBI E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25501/).
+None requires a key; `NCBI_EMAIL` and `NCBI_API_KEY` from `.env` are used if set,
+which raises NCBI's rate limit from 3 to 10 requests per second.
+
+Set `TCIA_VERSION` in `config.py` to a **new snapshot date** to refresh the APIs.
+The source records, the DataCite fields used and the PubMed lookups
+(`tcia_pubmed.json`) are cached in `data/01_intermediate/tcia/<version>/`; a rerun
+with complete caches works offline.
+Incomplete catalogs, missing/duplicate DOIs (including case variants), failed
+requests, a TCIA data type not listed in `ASSAY_METHODS` or `NON_ASSAY_TYPES`, or a
+primary disease not listed in `DISEASE_GROUPS` for a DOI without an override
+(in `modules/gather_tcia_data.py`) stop the gather rather than publish a partial
+CSV. Classify a new data type or disease in one of those lists and rerun. For an HTTP failure see
+`reports/tcia/<version>/api_errors.csv` rerun to retry
+missing DataCite and PubMed lookups.
+The intermediate `tcia_datasets.csv` is picked up by the normal packaging step,
+which also processes other sources with intermediates. The load file is
+`data/02_output/tcia/<version>/tcia_datasets.tsv`.
+
+| INS field(s) | TCIA mapping |
+|---|---|
+| `dataset_source_id`, `dataset_uuid` | DOI as published; dbGaP's deterministic UUID5 namespace with name `TCIA\|\|<lowercase DOI>`, so a change in DOI letter case keeps the UUID. |
+| `study_type`, `dataset_source_url`, `study_links` | `Imaging Collection` or `Imaging Analysis Result`; TCIA landing page; DOI resolver link, respectively. |
+| `dataset_title`, `description` | Full title and formatted summary (abstract if summary is empty). Keep text, lists, tables and links; resolve relative links against TCIA. |
+| `PI_name`, `release_date` | All DataCite creators in citation order (duplicates removed) and DOI registration date (`YYYY-MM-DD`). |
+| `primary_disease` | A DOI listed in `PRIMARY_DISEASE_OVERRIDES` gets its assigned INS category regardless of the TCIA disease labels (e.g. `10.7937/rrse-w278` and `10.7937/3yat-e768` → `Brain Cancer`). Add overrides as lowercase DOI → INS category; lookup is case-insensitive. For other DOIs, use the one reported disease, or `Multiple Cancer Types` if several. `Non-Cancer`, `Metastatic disease`, `Various` and `Not Applicable` are not counted; if only those are reported, use the first other than `Not Applicable`, or `Not Reported` if none. `DISEASE_GROUPS` then maps the result to an INS category (e.g. `Glioblastoma` → `Gliomas`, `Various` → `Multiple Cancer Types`). |
+| `related_diseases` | Original TCIA `cancer_types` names, separated by semicolons. A DOI override never changes this field. |
+| `assay_method` | Union of top-level and per-download data types that describe acquisition, with readable names (e.g. `MR` → `Magnetic Resonance Imaging (MRI)`, `Whole Slide Image` → `Whole Slide Imaging`; see `ASSAY_METHODS`). Clinical, documentation, annotation and derived types (e.g. `Demographic`, `Other`, `RTSTRUCT`, `Segmentation`, `Measurement`) are omitted, so some Analysis Results have none. |
+| `limitations_for_reuse` | Distinct sorted download license labels. |
+| `dataset_pmid` | PMIDs of TCIA "Publication Citation" entries: direct PubMed links, plus each cited DOI's PMID when PubMed returns exactly one article whose record lists that DOI. |
+| `related_terms` | Explicit TCIA species, cancer locations and program name, deduplicated, excluding placeholder values in `NON_RELATED_TERMS` (`Not Applicable`, `Various`, `Community`); `Not Reported` if none. |
+| `participant_count`, `funding_source` | TCIA subjects; award numbers from the funding table and recognizable grant IDs in acknowledgements. NIH awards are reduced to the core project number (e.g. `2P50CA098131-17`, `P50 CA98131` → `P50CA098131`) and deduplicated; other IDs are kept as written. |
+
+`GPA`, `dataset_doc`, `related_genes` and `sample_count` are left
+blank. To review a load, filter **Datasets & Cohorts → Data Resource → TCIA** in
+INS, compare the count to the snapshot, and spot-check a Collection and an Analysis
+Result on both the preview card and detail page.
+
+## Gather Zenodo Datasets
+
+**This step gathers dataset metadata from [Zenodo](https://zenodo.org/), a general-purpose research repository, using the [Zenodo Records API](https://developers.zenodo.org/#records). It takes no input files. The search is set in `config.py` to records of resource type Dataset that match the exact phrase `"National Cancer Institute"`**
+
+### Zenodo Dataset Workflow
+
+All Zenodo dataset processing is handled within the `gather_zenodo_data.py` module and can be run as an independent process, followed by packaging, with the commands:
+
+```bash
+python -m modules.gather_zenodo_data
+python -m modules.package_output_data
+```
+
+1. **Search the Zenodo API**
+    - Pages through `https://zenodo.org/api/records` (`ZENODO_SEARCH_QUERY`, `ZENODO_RESOURCE_TYPE`, and `ZENODO_SORT` in `config.py`). Only the latest version of each record is returned.
+    - Records are requested in Zenodo's native InvenioRDM JSON format (`Accept: application/vnd.inveniordm.v1+json`). Unlike the documented legacy format, it includes structured creator names, ROR IDs for affiliations and funders, license titles, and award numbers.
+    - No key is required. Anonymous requests are limited to 25 records per page; an optional `ZENODO_API_TOKEN` in `.env` raises this to 100 (see [How to Use this Repository](#how-to-use-this-repository)). Requests are retried on connection errors, rate limiting (HTTP 429), and server errors, and pause when Zenodo's rate limit is used up.
+    - Saves the raw API results as `zenodo_search_results.json` in the versioned intermediate directory (`data/01_intermediate/zenodo/{ZENODO_VERSION}/`). Existing results are reused unless `overwrite_intermeds=True`, so update `ZENODO_VERSION` in `config.py` to gather a fresh copy. Due to large filesize, `zenodo_search_results.json` is included in `.gitignore`
+
+2. **Exclude unusable metadata**
+    - Drops records whose title has no visible text (including whitespace-only or empty HTML). Titles such as `test` are not automatically excluded; exclude individual test deposits by record ID in `CUSTOM_EXCLUSIONS`.
+    - Records without a description are kept and get the placeholder `No description provided within dataset source: Zenodo`.
+    - Uses the small, offline `langdetect` library on the actual title and description, not Zenodo's sometimes inaccurate language labels. Detection is deterministic. URLs and email addresses are ignored; text with fewer than 50 letters is considered uncertain.
+    - Drops records when the combined non-English language score is at least 0.9, unless either field shows evidence of English (score at least 0.1). Short, uncertain and mixed-language metadata is retained conservatively. This is a screening heuristic, not a guarantee of language or scientific relevance.
+    - Saves excluded record IDs, titles and reasons to `zenodo_excluded_records.csv`. The raw JSON is unchanged, so filters are reapplied even when a cached snapshot is reused.
+    - To exclude specific records after review, add their Zenodo record IDs and optional reasons to `CUSTOM_EXCLUSIONS` in `config.py`, e.g. `'13785527': 'empty_test_dataset'`. A blank reason is recorded as `custom_exclusion`. Built-in checks run first, so a record already excluded keeps its built-in reason. IDs not found in the search results, or already excluded, are noted in the console and otherwise ignored.
+
+3. **Map related publications to PMIDs**
+    - Uses related identifiers with a publication relation (`IsSupplementTo`, `IsPublishedIn`, `IsDescribedBy`, `IsDocumentedBy`, `IsCitedBy`, `IsReferencedBy`), unless Zenodo types them as a non-publication such as a dataset. PubMed IDs and PubMed links are used directly.
+    - Publication DOIs are searched in PubMed with NCBI E-utilities, and a PMID is kept only when the DOI matches exactly one PubMed record. A record DOI registered outside Zenodo and Dryad is also searched, since depositors sometimes reuse the article DOI.
+    - Saves the lookups as `zenodo_pmid_mapping.csv` so later runs search only new DOIs.
+
+4. **Link to NCI funding and DOCs**
+    - Extracts NCI core project IDs from the award numbers of structured Zenodo funding entries (e.g. `5R01CA237037-05` becomes `R01CA237037`) and uses them as `funding_source`. The rules match Dryad: awards with CA institute codes are kept whichever funder was entered, and intramural `ZI*` awards are kept only when the funder is NCI. Grant numbers mentioned only in descriptions are not used. The original funders and awards are kept in the `funders_raw` column of the intermediate file.
+    - Links core projects to INS projects, programs, and DOCs to fill `dataset_doc` when the project and program intermediates exist.
+
+5. **Flag NCI-related datasets**
+    - The phrase search also matches records that only mention NCI and records from non-US institutes with the same name (e.g. in Italy, Egypt, or Thailand). All records passing the quality checks are kept by default.
+    - The intermediate file flags `nci_funded` (an NCI funder, matched by ROR `040gcmg81` or name, or an NCI core project) and `nci_affiliated` (a creator affiliated with NCI, matched by ROR or name). Name matches exclude non-US institutes listed in `NON_US_NCI_PATTERN` in `gather_zenodo_data.py`.
+    - Set `ZENODO_NCI_RELATED_ONLY = True` in `config.py` to keep only datasets that are NCI-funded or NCI-affiliated.
+
+6. **Map to the INS dataset data model**
+
+    | INS field(s) | Zenodo mapping |
+    |---|---|
+    | `dataset_source_id`, `dataset_source_url` | Zenodo record ID and record page (`https://zenodo.org/records/{id}`) of the latest version. |
+    | `dataset_uuid` | Deterministic UUID5 of `Zenodo\|\|<concept record ID>` in the namespace shared with other INS datasets. All versions of a record share the concept ID, so the UUID does not change when a new version is published. |
+    | `dataset_title`, `description` | Title and description; records missing a title are excluded, and missing descriptions get the placeholder from step 2. The description keeps text, lists, tables, and links (relative links resolve against Zenodo). Non-ASCII characters and apostrophes are stored as HTML codes so they survive packaging. |
+    | `PI_name` | All creators in order as `First Last`; organizations as written. |
+    | `release_date` | Publication date formatted as `MM/DD/YYYY`. Incomplete year-only or year/month dates are left blank rather than guessing the missing day. Invalid dates raise an error instead of being silently replaced. |
+    | `limitations_for_reuse` | For records that are not open, an access note first (`Restricted file access` or `Embargoed file access until {date}`), then license titles. Restricted and embargoed records are kept. |
+    | `study_links` | The Dryad landing page first, when applicable, then the record DOI and concept DOI supplied by Zenodo. Includes related publication/other links and alternate identifier DOIs. DOI links use `https://doi.org/` and are deduplicated case-insensitively. External DOIs are preserved; no Zenodo DOI is invented. Version-lineage links and identifiers that cannot be linked (e.g. bare GEO accessions) are skipped. |
+    | `dataset_pmid`, `funding_source`, `dataset_doc` | See steps 3 and 4. |
+    | `related_terms` | Keywords and subjects, deduplicated. |
+    | `primary_disease` | `Not Reported`. |
+
+    `GPA`, `assay_method`, `study_type`, `participant_count`, `sample_count`, `related_genes`, and `related_diseases` are left blank.
+
+7. **Save intermediate output**
+    - Saves the processed data as `zenodo_datasets.csv` in the intermediate data directory. Extra troubleshooting columns (`program_id`, `record_doi`, `concept_record_id`, `access_status`, `communities`, `publication_dois`, `nci_funded`, `nci_affiliated`, and `funders_raw`) are removed during packaging.
+    - Final packaging writes `zenodo_datasets.tsv` to `data/02_output/zenodo/{ZENODO_VERSION}/`.
+
+**Overlap with Dryad:** Zenodo hosts copies of Dryad datasets under their original Dryad DOI (86 in the 2026-12-08 snapshot). These are kept as Zenodo datasets and link to their Dryad landing page. A dataset can also appear in the [Dryad gather](#gather-dryad-datasets) if it matches that search.
 
 ## Gather dbGaP Datasets
 
@@ -391,6 +629,7 @@ NOTE: This module is intended to automate the effort to gather a large number of
 2. **Enrich dataset data with dbGaP API resources**
     - Use the [dbGaP Study Metadata API](https://submit.ncbi.nlm.nih.gov/dbgap/api/v1/docs/) to gather additional study metadata for each phs
     - Use the [dbGaP SSTR API](https://www.ncbi.nlm.nih.gov/gap/sstr/swagger/) to gather additional study metadata for each phs
+    - NOTE: An endpoint can return an HTML error or access-challenge page even with HTTP status 200. Gathering stops with the accession, URL, status, and content type rather than treating that response as metadata. If a reCAPTCHA browser-verification challenge is detected, contact NCBI for supported programmatic access. Investigate or retry other non-JSON responses when the API is available. This also applies to additional IOTN dbGaP studies.
 
 3. **Enrich dataset data with NCI administrative information**
     - Use a file received from the NCI Office of Data Sharing (ODS) that monitors dbGaP data submissions as input
@@ -469,6 +708,116 @@ NOTE: This module should be run **after** `package_output_data.py` has produced 
 3. **Save subset clones output**
     - Saves the cloned dataset entries as `dbgap_subset_clones.tsv` in the versioned `data/02_output/dbgap/` directory
 
+## Apply IOTN Catalog Tags
+
+**This independent step applies curated IOTN catalog tags to packaged dbGaP, GEO, and SRA datasets.** Studies from the [IOTN Data Sharing Catalog](https://www.iotnmoonshot.org/en/resources/data-sharing-catalog) keep their real source repository. Later packaging preserves the enrichment using a small IOTN-only overlay. Studies without a dbGaP, GEO, or SRA ID are left out.
+
+The catalog rarely changes, so it is curated **by hand** into a small tags file with one row per study. The module applies that file exactly as written and does no parsing or lookups of the original catalog. See [Curating the IOTN Tags File](#curating-the-iotn-tags-file).
+
+### IOTN Catalog Workflow
+
+All IOTN catalog application steps are handled within the `apply_iotn_catalog_tags.py` module and can be run as an independent process from the repository root:
+
+```bash
+python modules/apply_iotn_catalog_tags
+```
+
+NOTE: Run this module **after** `package_output_data.py` to initialize IOTN or gather newly missing studies. Neither command needs arguments. When revising or removing existing tags, run packaging first; the standalone application is additive.
+
+1. **Load curated tags and packaged datasets**
+    - Reads the hand-curated tags CSV and the configured dbGaP/GEO/SRA TSVs, not normal source intermediates
+    - Prefers curated clean dbGaP/SRA outputs when present. Ensure these are current, not stale alternate outputs
+    - Reports a missing source TSV as `not_packaged`
+
+2. **Gather additional studies**
+    - Reuses saved additional metadata and gathers studies absent from both the packaged TSVs and the overlay
+    - Fetches GEO/SRA metadata from NCBI using the usual environment credentials. Additional dbGaP studies also need the Advanced Search download listed below
+    - Does not refresh already-saved metadata on every run
+    - Reports failed gathering and stops before replacing TSVs or the saved overlay
+    - If a non-JSON dbGaP API response (including a reCAPTCHA challenge) stops a batch, the failed-attempt CSV lists each unresolved accession in that batch with the upstream error. Accessions absent from the Advanced Search download keep their separate missing-input reason
+
+3. **Apply curated tags**
+    - Appends curated program names to `related_terms` as `NCI Program Name: {program}` without repeating existing values. No catalog link is added to `study_links`
+    - Replaces `assay_method` with the curated IOTN value when that value is not blank
+    - Fills GEO/SRA diseases only when the primary disease is blank or `Not Reported`; leaves dbGaP diseases alone
+    - Reports sibling and disease-vocabulary warnings without making automatic corrections
+
+4. **Save outputs and reports**
+    - Saves untagged additional metadata and stable UUIDs for reuse during later packaging
+    - Backs up changed source TSVs, stages each replacement beside its destination, and swaps it into place only after serialization succeeds; leaves unchanged source TSVs alone
+    - Regenerates curated dbGaP subset clones and updates gathered-output checksums
+    - Publishes coverage and field changes together. Character QA runs during packaging, not during standalone IOTN tagging
+
+### Preserve IOTN During Packaging
+
+After initialization, packaging alone preserves IOTN enrichment and additional studies without network access:
+
+```bash
+python modules/package_output_data
+```
+
+The `preserve_iotn_overlay.py` helper runs at each dbGaP/GEO/SRA writer, after normal standardization and before saving the TSV. It reads only the curated tags and saved IOTN-only metadata. Source selection, packaging order, other repositories, and QA/checksum steps are unchanged.
+
+1. **Keep fresh source metadata**
+    - Matches by repository plus accession and appends saved studies only when still listed in the tags CSV and absent from the fresh source
+    - Retains supplemental UUIDs on normal-source takeover without replacing fresh titles, diseases, or other metadata
+    - Requires the configured packaged columns for each source represented in a nonempty overlay. Every published IOTN-involved row must have a nonblank `type` and `dataset_source_url`. A blank curated assay leaves the source assay unchanged
+
+2. **Reapply current tags**
+    - Rebuilds enrichment from the tags CSV rather than copying old merged output columns
+    - Revising or removing a tags row replaces or removes its earlier contribution on a fresh package
+    - Removing a tags row also removes any supplement-only record, but not an independently gathered study. Keep retired overlay rows for their UUIDs
+
+3. **Report checks and updates**
+    - Prints an IOTN check for each source, followed by included-study, additional-dataset, and field-update counts, including zero-change results
+    - Without a saved overlay, leaves the source unchanged and prints initialization instructions
+    - With an overlay, warns about newly missing metadata so the standalone application can gather it after packaging
+    - Missing or malformed required files for an active overlay raise an error at the affected source writer, not a pipeline-wide preflight
+
+NOTE: Packaging does not regenerate clones. Run the standalone IOTN application or the existing clone module after a dbGaP refresh.
+
+### IOTN Input and Output Files
+
+Inputs in `data/00_input/iotn/` (versions are set by `IOTN_CATALOG_VERSION` in `config.py`):
+
+- `INS_IOTNCatalog_tags_{version}.csv`: the hand-curated tags file (required)
+- `dbgap_additional_studies_{version}.csv`: an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV download covering additional dbGaP studies absent from the packaged output and saved overlay
+- `INS_IOTNCatalog_curated_{version}.csv`: the original catalog. It is the source of record for curating the tags file and is not read by the code
+
+**Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`.** This file stores additional studies in packaged schema, before adding curated tags or fallback diseases. The tags CSV and this file together form the reusable overlay. No normal-source rows or complete source files are copied into it.
+
+The overlay is a release input, not a disposable output. Keep it with the tags file and copy it forward between releases. Existing metadata can be curated in this TSV when necessary, preserving its schema and UUIDs and saving as UTF-8 tab-delimited text; rerun packaging to apply the correction. Raw dbGaP API results (`dbgap_study_metadata.json` and `dbgap_sstr.json`) are retained under `data/01_intermediate/iotn/{version}/` and reused when present, including after a failed run. These are whole-file caches: remove the relevant JSON to refresh it or gather studies not covered by it. Only the filtered input and fetched CSV use a temporary `.iotn-dbgap-*` folder, removed automatically on completion or error; API error reports and backups are retained.
+
+Deleting packaged TSVs is safe for rebuilding IOTN from normal inputs plus the retained overlay. Deleting the overlay is not: restore it from the release copy. Reinitializing from scratch can change GEO UUIDs. The application will not guess supplemental origins from already-tagged outputs when the overlay is missing.
+
+Each packaged TSV has a small `.iotn/{packaged_filename_stem}_added.csv` in its output directory recording the accessions actually appended to that file. A header alone means none were appended. Keep it with that release; it is not an INS loader TSV. Packaging refreshes it from fresh source data. A standalone rerun uses it so an additional study stays `added` until a normal source supplies it. If this provenance is missing for already-published supplemental rows (including an older release), repackage the affected source from its normal inputs rather than guessing from the overlay or UUID.
+
+The standalone application publishes `iotn_coverage.csv` (`in_ins`, `added`, or `not_packaged`) and `iotn_changes.csv` under `reports/iotn/{version}/` only after the output updates and applicable checksum and clone steps finish. These describe the latest successful application, not every packaging run. An unresolved gathering attempt writes its `unresolved` rows and reasons under `failed_attempts/` instead of replacing the release reports. Sibling and disease-vocabulary checks are warnings, not automatic corrections.
+
+### Curating the IOTN Tags File
+
+Build `INS_IOTNCatalog_tags_{version}.csv` once per catalog version (save as **CSV UTF-8** from Excel). Everything the code would otherwise have to interpret is decided here:
+
+| Column | Required | What to enter |
+|---|---|---|
+| `dataset_source_repo` | Yes | `dbGaP`, `GEO`, or `SRA` |
+| `dataset_source_id` | Yes | One clean, version-less ID per row: `phs001657` (not `phs001657.v2.p1`), `GSE262030`, `SRP496707`. No spaces or multiple IDs |
+| `related_terms` | Yes | Plain NCI program names, `;`-separated, no URLs, with `IOTN` last (e.g. `ARTNet;DRSN;IOTN`). Each is appended as `NCI Program Name: {program}` (e.g. `NCI Program Name: ARTNet`). Leave blank when the catalog Network is `Other` or blank |
+| `primary_disease` | Yes | GEO/SRA only: the INS `primary_disease` term to use when the record has none. Leave blank for dbGaP |
+| `related_diseases` | Yes | GEO/SRA only: any further INS terms, `;`-separated. Applied only together with `primary_disease` |
+| `assay_method` | Yes | The catalog Data Type (e.g. `WES; RNA-Seq`). Replaces the dbGaP/GEO/SRA `assay_method`. Leave blank to keep the source value |
+| `title`, `notes` | No | For your reference. Ignored by the code |
+
+Rules:
+
+1. **One row per study.** Give each dbGaP, GEO, and SRA ID in a catalog row its own row. A study listed on several catalog rows becomes a single row with the networks combined
+2. **Skip catalog rows with no dbGaP, GEO, or SRA ID.** Their absence from the file is how they are left out
+3. **Write the INS disease terms directly.** Replace the catalog Cancer Types with existing INS `primary_disease` terms (for example `Breast Carcinoma` becomes `Breast Cancer`). Put the best primary disease first. The application reports terms not used as primary diseases in the packaged inputs
+4. **Add both halves of a GEO/SRA pair.** A GEO series and the SRA study that links to it are the same study. List both; the application warns about pairs where only one is listed
+5. **Leave dbGaP diseases blank.** dbGaP studies always keep the diseases dbGaP provides
+
+When the catalog is updated, copy and revise the tags file with the new version in its name. Copy `iotn_overlay.tsv` into the new version's IOTN directory to preserve identities, update `IOTN_CATALOG_VERSION` in `config.py`, then package and apply IOTN. When only tag text changes and all required metadata already exists, packaging alone is sufficient. Do not use already-enriched outputs as replacement normal intermediates.
+
 ## Process CTD^2 Datasets
 
 **This independent step processes curated datasets and file metadata from the [Cancer Target Discovery and Development (CTD^2) Network](https://www.cancer.gov/ccg/research/functional-genomics/ctd2).** These datasets are included in INS based on curated input files and are not enriched by APIs or other external resources.
@@ -504,6 +853,20 @@ NOTE: CTD^2 input data is not expected to change frequently. This module should 
 ### DCEG Cohorts
 
 Cohort datasets from the [NCI Division of Cancer Epidemiology and Genetics (DCEG)](https://dceg.cancer.gov/research/who-we-study/cohorts) are included in INS as curated datasets. The curated TSV is placed in a versioned `data/01_intermediate/dceg_cohorts/` directory and the `DCEG_COHORTS_VERSION` in `config.py` should be updated to match.
+
+### NIH Figshare
+
+NIH Figshare datasets are included in INS as a curated-only source, with no API gathering step. Place `figshare_datasets.tsv` in `data/01_intermediate/nih_figshare/{version}/` and update `NIH_FIGSHARE_VERSION` in `config.py` to match. Packaging writes `figshare_datasets_clean.tsv` to `data/02_output/nih_figshare/{version}/`.
+
+The output retains all 17 curated columns, including `institute`, `PI_name`, `POC_name`, and `POC_email`; it does not add DCEG-specific cohort fields. Packaging regenerates `dataset_uuid` using UUID5 from `dataset_source_repo||dataset_source_id`, matching dbGaP. Because Figshare DOIs are stable, title edits do not change UUIDs. Release dates are retained without date reformatting. Semicolon-separated names, PMIDs, funding sources, assay methods, diseases, and related terms use the standard list cleaning. Input encoding fallback and output character-QA reports apply as for other curated sources.
+
+### Mendeley Data
+
+[Mendeley Data](https://data.mendeley.com/) datasets are included in INS as a curated-only source, with no API gathering step or processing module. Records are curated from the Mendeley Data search UI, filtered by type `Dataset` and funder `National Institutes of Health` with the search `Cancer`, then reviewed by hand. Place `mendeley_datasets.tsv` in `data/01_intermediate/mendeley/{version}/` and update `MENDELEY_VERSION` in `config.py` to match. Packaging writes `mendeley_datasets_clean.tsv` to `data/02_output/mendeley/{version}/`.
+
+ `dataset_source_id` is the versioned Mendeley DOI (e.g. `10.17632/t4k5kj3cxr.1`), and `dataset_uuid` is UUID5 generated from `dataset_source_repo||dataset_source_id`.
+
+Packaging constructs `dataset_source_url` as the version-specific Mendeley page (e.g. `https://data.mendeley.com/datasets/t4k5kj3cxr/1`) and puts the DOI resolver URL first in `study_links`, retaining other curated links without duplicates. The curated input may omit `study_links`. Invalid or unversioned Mendeley DOIs raise an error rather than producing an incorrect URL. Non-ASCII description characters are preserved as numeric HTML references so scientific symbols and units survive INS's ASCII-only description processing.
 
 ### NCCR Data Platform
 
@@ -556,11 +919,11 @@ python modules/package_resources.py
 All final data packaging steps are handled within the `package_output_data.py` module and can be run as an independent process with the command:
 
 ```bash
-python modules/package_output_data.py
+python modules/package_output_data
 ```
 
 1. **Load data and scan curated files**
-    - Loads intermediate files from each gathering step. Curated files (dbGaP, SRA, DCEG, NCCR, DCTD, CTD^2) are used when available
+    - Loads intermediate files from each gathering step. Curated files (dbGaP, SRA, DCEG, NIH Figshare, Mendeley Data, NCCR, DCTD, CTD^2) are used when available
     - Curated files are read in whichever encoding Excel saved them: UTF-16 ("Unicode Text"), UTF-8 with or without BOM ("CSV UTF-8"), or cp1252 ("Text (Tab delimited)")
     - Scans curated files for damage from Excel saves before any cleaning:
         - `?` between letters (e.g. `ROR?t`), where Excel replaced a character it could not save
@@ -595,6 +958,7 @@ python modules/package_output_data.py
     - Validates that all list-like columns are separated by semicolons
     - Generates a list of enumerated values for each column specified in `config.py`. These can be used to update the [INS Data Model](https://github.com/CBIIT/ins-model) before loading.
     - Saves all final outputs as TSV files in the `data/02_output` directory. These are ready for INS data loading.
+    - The dbGaP/GEO/SRA writers reapply the retained IOTN-only overlay before saving. This does not change source loading or the other packaging steps; see [IOTN Catalog Workflow](#iotn-catalog-workflow).
 
 6. **Check special characters in final outputs**
     - Scans every packaged TSV and prints a result for each question. Any "yes" is a **FAIL**, except the placeholder count, which is **INFO** only:
@@ -641,6 +1005,47 @@ python modules/build_validation_file.py
 
 5. **Format and save all tables to Excel as separate tabs**
     - Excel file is saved in the versioned `reports/` directory with a timestamp noting when it was generated
+
+### Data Loading Count Report
+
+After packaging and any manual curation, run this lightweight, independent report
+from the repository root:
+
+```bash
+python -m modules.build_output_report
+```
+
+The report is saved to
+`reports/ins_dataloading_validation/ins_dataloading_validation_report_YYYY-MM-DD.txt`,
+using the generation date (not the gathering override date). Rerunning on the same
+day replaces that day's report. It reads only the final TSVs listed in
+`OUTPUT_REPORT_FILES` in `config.py`; `OUTPUT_REPORT_PATH` controls the report path.
+
+- Starts with the expected number of TSV files and the number of distinct load types.
+- Shows `row_count` and `unique_ids` by load type (`program`, `resource`, `dataset`,
+  `project`, `grant`, `publication`, and `file`), with totals at the bottom. Top-level
+  `unique_ids` sums each file's distinct-ID count, retaining duplicates across files
+  (including subset clones). This section is also printed to the console.
+- Shows an aligned per-file table with `type`, `filename`, `dataset_source_repo`,
+  `row_count`, and `unique_ids` columns. Dataset filenames repeat for each repository;
+  IDs are distinct within each file/repository group. Non-dataset files use `NA`,
+  blank repositories use `(blank)`, and header-only datasets use `(no rows)`.
+- Groups version settings by category. The input list shows each path once, with
+  aligned labels and paths and dataset repositories in the label (for example,
+  `Datasets/CRDC, GDC`). The file breakdown and input list are ordered Programs,
+  Projects, Grants, Publications, Filedata, Resources, then Datasets alphabetically
+  by repository label.
+- Flags missing or unreadable files, marks affected totals incomplete, and exits
+  with code 1 after saving the report. Complete reports exit with code 0.
+
+Row counts exclude headers and include duplicate IDs. Unique-ID counts exclude
+blank IDs and use `OUTPUT_REPORT_ID_COLUMNS`: `program_id`, `resource_uuid`,
+`dataset_uuid`, `project_id`, `grant_id`, `pmid`, and `file_id`, respectively.
+These are expected counts, not automatically retrieved post-load counts.
+Compare them manually with the loaded data. The manifest uses `sra_datasets.tsv`,
+the manually curated `cedcd_datasets_curated.tsv` (`CEDCD_OUTPUT_CURATED_PATH`), and
+`ctd2_datasets_curated.tsv`, rather than their alternative packaging outputs.
+Resources use the configured pinned version or newest processed TSV.
 
 ## Check URL Health
 
@@ -761,11 +1166,14 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     - NOTE: Because `.env` is listed in `.gitignore`, this file will not be added to GitHub.
     - **Never commit API keys to GitHub. Keep them on your local.**
     - Failure to add a valid API key here will triple the time required for the PubMed API data gathering process.
+    - Optional: To gather [Zenodo datasets](#gather-zenodo-datasets) with 100 records per page instead of 25, add a [Zenodo personal access token](https://zenodo.org/account/settings/applications/) as `ZENODO_API_TOKEN = <token>`. Zenodo datasets can be gathered without a token.
 
-6. **Add or update the input CSV from CEDCD**
+6. **Add or update the input CSVs from CEDCD and Vivli (optional)**
     - Reach out to the Cancer Epidemiology Descriptive Cohort Database ([CEDCD](https://cedcd.nci.nih.gov/)) team to ask if an updated CSV is available
     - If so, add the csv to a versioned input `00_input/cedcd/` folder
     - Update the `CEDCD_VERSION` in `config.py`
+    - Run `python modules/gather_cedcd_data` to process the CSV before packaging.
+    - **Vivli**: Download search results from [Vivli](https://search.vivli.org/) to `data/00_input/vivli/vivli_raw_datasets_{YYYYMMDD}.csv`, review to remove non-cancer studies, and update `VIVLI_VERSION` in `config.py`. Run `python -m modules.gather_vivli_data` before packaging. See [Gather Vivli Datasets](#gather-vivli-datasets) for details.
 
 7. **Run the pipeline**
     - In the command terminal, run the main workflow from the INS-Data root directory with:
@@ -774,7 +1182,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     python main.py
     ```
 
-    - This will run all steps of the workflow in order and save all output files in locations defined in `config.py`
+    - This will run the default workflow in order and save output files in locations defined in `config.py`. Packaging also processes optional dataset intermediates when available.
     - **OPTIONAL** - Instead of `main.py`, modules can be run as independent processes with the following commands:
 
         ```bash
@@ -785,7 +1193,6 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
         python modules/gather_publication_data.py
         python modules/gather_geo_data.py
         python modules/gather_sra_data.py
-        python modules/gather_cedcd_data.py
         python modules/package_output_data.py
         python modules/build_validation_file.py
         ```
@@ -816,11 +1223,7 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     python modules/package_output_data.py
     ```
 
-    - If applicable, place subset CSVs (e.g. `CRDC_subset_{version}.csv`, `GDC_subset_{version}.csv`) in `data/00_input/dbgap/` and generate cloned entries for other repositories:
-
-    ```bash
-    python modules/gather_dbgap_subset_clones.py
-    ```
+    - Place applicable subset CSVs (e.g. `CRDC_subset_{version}.csv`, `GDC_subset_{version}.csv`) in `data/00_input/dbgap/`, then run `gather_dbgap_subset_clones.py` after packaging. The standalone IOTN application also regenerates curated dbGaP clones.
 
 9. **Process CTD^2 Datasets (optional)**
     - This step is only needed when CTD^2 dataset or file metadata changes
@@ -835,12 +1238,31 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
 10. **Add or update curated source files (optional)**
     - **DCEG Cohorts**: Place the curated TSV as `dceg_datasets_curated.tsv` in a versioned `data/01_intermediate/dceg_cohorts/` directory. Update `DCEG_COHORTS_VERSION` in `config.py`.
     - **NCCR Data Platform**: Place the curated TSV as `nccr_datasets_curated.tsv` in a versioned `data/01_intermediate/nccr/` directory. Update `NCCR_VERSION` in `config.py`.
+    - **NIH Figshare**: Place `figshare_datasets.tsv` in `data/01_intermediate/nih_figshare/{version}/`. Update `NIH_FIGSHARE_VERSION` in `config.py`. Packaging writes `figshare_datasets_clean.tsv` in the matching versioned output directory.
+    - **Mendeley Data**: Place `mendeley_datasets.tsv` in `data/01_intermediate/mendeley/{version}/`. Update `MENDELEY_VERSION` in `config.py`. Packaging writes `mendeley_datasets_clean.tsv` in the matching versioned output directory.
     - **DCTD Datasets**: Place the curated TSV as `dctd_datasets_curated.tsv` in a versioned `data/01_intermediate/dctd/` directory. Update `DCTD_VERSION` in `config.py`.
     - Curated sources are processed automatically during the [Package Data](#package-data) step.
     - When saving curated TSVs from Excel, use **Unicode Text** to keep all characters. **Text (Tab delimited)** replaces characters such as `β` or `≤` with `?`.
     - After packaging, review any reports in `reports/special_characters/` and fix flagged values in the curated files.
 
-11. **Check URL health before loading (optional)**
+11. **Update datasets that do not require inputs (optional)**
+    - **Dryad**: Update `DRYAD_VERSION` in `config.py` to gather a fresh API snapshot. The existing raw results and PMID cache are reused when the version is unchanged.
+    - Run the Dryad gatherer and package its intermediate output:
+
+    ```bash
+    python modules/gather_dryad_data
+    python modules/package_output_data
+    ```
+
+    - Project and program intermediates are used to map DOCs when available; the Dryad search itself requires no input files. See [Gather Dryad Datasets](#gather-dryad-datasets) for details.
+    - **Zenodo**: Update `ZENODO_VERSION` in `config.py` to gather a fresh API snapshot, then run the Zenodo gatherer and package its intermediate output. As with Dryad, existing raw results and the PMID cache are reused when the version is unchanged. See [Gather Zenodo Datasets](#gather-zenodo-datasets) for details.
+
+    ```bash
+    python -m modules.gather_zenodo_data
+    python -m modules.package_output_data
+    ```
+
+12. **Check URL health before loading (optional)**
     - Review `URL_HEALTH_TARGETS` in `config.py` and run the URL health check against the packaged outputs:
 
     ```bash
@@ -848,6 +1270,20 @@ NOTE: Run this **after** packaging so the newest output files are checked. Reque
     ```
 
     - Review Red and Yellow URLs in the console summary or `reports/url_health/urlHealthReport_{date}.csv` and fix them in the source data as needed
+
+13. **Apply IOTN after initial packaging or when studies are missing**
+    - Curate the IOTN tags file as `data/00_input/iotn/INS_IOTNCatalog_tags_{version}.csv` (see [Curating the IOTN Tags File](#curating-the-iotn-tags-file)) and update `IOTN_CATALOG_VERSION` in `config.py`
+    - If the tags file lists dbGaP studies that INS does not have, download an [NCBI dbGaP Advanced Search](https://www.ncbi.nlm.nih.gov/gap/advanced_search/) CSV that includes them as `data/00_input/iotn/dbgap_additional_studies_{version}.csv`
+    - Package first, apply IOTN, then package again so normal character QA checks the enriched dbGaP, GEO, and SRA outputs:
+
+    ```bash
+    python modules/package_output_data
+    python modules/apply_iotn_catalog_tags
+    python modules/package_output_data
+    ```
+
+    - Retain `data/01_intermediate/iotn/{version}/iotn_overlay.tsv`. Subsequent packaging preserves IOTN offline. Run the application again if packaging warns about newly missing IOTN metadata, or after a dbGaP refresh to regenerate clones.
+    - Review coverage and field changes in `reports/iotn/{version}/`. For character findings, use the normal packaging reports in `reports/special_characters/`. The optional `build_validation_file.py` workbook covers programs, projects, grants, and publications, not dataset coverage.
 
 ## Testing
 
@@ -869,7 +1305,7 @@ pytest tests/test_gather_project_data.py -v
 
 ### Live API Smoke Tests
 
-Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
+Some tests are marked with `@pytest.mark.live_api` and make real calls to external APIs (NIH RePORTER, PubMed, GEO, dbGaP, SRA, Dryad, Zenodo, Harvard Dataverse) to verify they are reachable and returning expected response schemas. These run by default with `pytest` and take a few seconds.
 
 To run only the live API tests:
 

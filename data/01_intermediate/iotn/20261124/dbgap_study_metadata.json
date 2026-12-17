@@ -1,0 +1,136 @@
+[
+  {
+    "phs": 452,
+    "version": 5,
+    "report_name": "Melanoma Genome Sequencing Project",
+    "description": "<p>Melanoma is the most prevalent cause of skin cancer morbidity and mortality. In order to characterize the full range of somatic mutations that may drive the growth of melanoma, we are sequencing tumor and normal DNA from a set of roughly 150 melanomas. For the majority of samples (approximately 90% of the cases), mutations in protein coding genes will be assessed in the exonic DNA of tumor-normal pairs using hybrid capture and paired-end DNA sequencing. For a few of DNA samples (approximately 10% of the cases), the entire genomes will be analyzed to assess the possible contribution of complex structural rearrangements contributing to oncogenesis. The sequencing data are supplemented by copy number profiling on the same tumors using high-density SNP arrays. Integration of these approaches will enable the unbiased and comprehensive characterization of both known and novel recurrent DNA alterations that arise in melanoma.</p><p>Versions 1-4 contain whole exome and bulk RNA sequencing data for patients with melanoma.</p><p>Version 5 - We compared somatic genomic profiles from matched pre-treatment and post-resistance tumor biopsies in patients with metastatic melanoma who exhibited heterogeneous responses to immune checkpoint inhibitors (ICIs). This version includes whole exome sequencing (WES) data from 14 patients. </p><p> </p>",
+    "history": "",
+    "inclusion_criteria": "<p>Patients were identified by the medical record who had a complete response to immunotherapy except for one lesion or had a lesion recur after an initial complete response. The study was conducted in accordance with recognized ethical guidelines and approved by an IRB, and all patients consented to have their samples collected and used. </p>",
+    "study_design": "Case Set",
+    "primary_disease": "Melanoma",
+    "study_url": [],
+    "gene": [
+      "SEC24C",
+      "SEC24D"
+    ],
+    "disease": [],
+    "clinical_trial": [],
+    "reference": [
+      {
+        "pmid": 22622578
+      },
+      {
+        "pmid": 29132144
+      },
+      {
+        "pmid": 39602539
+      },
+      {
+        "pmid": 31792460
+      }
+    ],
+    "study_type": [
+      "Case Set",
+      "Sequencing"
+    ],
+    "attribution": [
+      {
+        "title": "Principal Investigators",
+        "name": "Levi Garraway, MD, PhD",
+        "institute": "Dana Farber Cancer Institute, Boston, MA, USA; Broad Institute, Cambridge, MA, USA"
+      },
+      {
+        "title": "Principal Investigators",
+        "name": "Eric Lander, PhD",
+        "institute": "Broad Institute, Cambridge, MA, USA"
+      },
+      {
+        "title": "Principal Investigators",
+        "name": "Stacey Gabriel, PhD",
+        "institute": "Broad Institute, Cambridge, MA, USA"
+      },
+      {
+        "title": "Co-Investigator",
+        "name": "Lynda Chin, MD",
+        "institute": "MD Anderson Cancer Center, Houston, TX, USA"
+      },
+      {
+        "title": "Funding Sources",
+        "name": "U54 HG003067",
+        "institute": "National Human Genome Research Institute, National Institutes of Health, Bethesda, MD, USA"
+      },
+      {
+        "title": "Principal Investigators",
+        "name": "Eliezer M. Van Allen, MD",
+        "institute": "Dana Farber Cancer Institute, Boston, MA, USA; Broad Institute, Cambridge, MA, USA"
+      },
+      {
+        "title": "Principal Investigators",
+        "name": "Rizwan Haq, MD, PhD",
+        "institute": "Dana Farber Cancer Institute, Boston, MA, USA; Broad Institute, Cambridge, MA, USA"
+      },
+      {
+        "title": "Funding Sources",
+        "name": "Melanoma Research Alliance",
+        "institute": "Melanoma Research Alliance, Washington D.C., USA"
+      },
+      {
+        "title": "Funding Sources",
+        "name": "Parker Institute for Cancer Immunotherapy",
+        "institute": "Parker Institute for Cancer Immunotherapy, San Fransicso, CA, USA"
+      },
+      {
+        "title": "Funding Sources",
+        "name": "R01CA227388",
+        "institute": "National Institutes of Health, Bethesda, MD, USA"
+      }
+    ],
+    "access_key": "WyimURwgkbmRCvaR",
+    "full_phs": "phs000452.v5.p2"
+  },
+  {
+    "phs": 1807,
+    "version": 1,
+    "report_name": "InTEAM Consortium - Alcoholic Hepatitis",
+    "description": "<p>Alcoholic hepatitis (AH) is a life-threatening condition characterized by profound hepatocellular dysfunction for which targeted treatments are urgently needed. Identification of molecular drivers is hampered by the lack of suitable animal models. By performing RNA sequencing in livers from patients with different phenotypes of alcohol-related liver disease (ALD), we describe the transcriptional programs involved in disease progression. We uncovered that development of AH is characterized by the defective activity of liver-enriched transcription factors (LETFs). The PPARG predicted activation state was found increased in early forms of ALD, while AH was associated by a marked decrease in HNF4A-dependent gene expression along with a marked expression of the fetal HNF4A isoform (P2). TGFB1, a key upstream transcriptome regulator in AH, induced the use of HNF4a P2 promoter in hepatocytes, which resulted in abnormal bile acid synthesis and defective metabolic and synthetic functions. PPARG agonists partially prevented this effect. We conclude that targeting TGFB1 and epigenetic drivers that modulate HNF4A-dependent gene expression could be beneficial to improve hepatocellular function in patients with AH.</p> <p>The study was conducted thanks to a multicenter collaboration under the National Institute of Alcohol Abuse and Alcoholism (NIAAA)-funded consortium: <b>Integrated Approaches for Identifying Molecular Targets in Alcoholic Hepatitis</b> (InTEAM).</p>",
+    "history": "",
+    "inclusion_criteria": "<p><b>Patients with Alcoholic hepatitis:</b></p> <p><b>Inclusion criteria</b> <ol> <li>Patients with a previous probable or possible AH episode will be defined following the guidelines proposed by the NIAAA. </li> <ol type=\"A\"> <li>Biopsy proven or Probable AH: Patients without a histological confirmation but with a recent-onset of jaundice (&lt;8 weeks) before hospitalization and a total bilirubin level &#8805;3mg/dL at admission </li> <li>AST/ALT ratio &gt;1.5, AST &#8805;50 IU/L and maximum AST and ALT values &lt;400 IU/L.</li> <li>Actively drinking and long-term alcoholism (&gt;40 grams of alcohol/day for females, &gt;60 grams of alcohol/day for males) for 6 months or more, with less than 60 days of abstinence prior to the onset of jaundice)</li> <li>Absence of other possible liver diseases (HCV and HBV negative, ANA&#39;s &lt; 1:160, ASMA &lt; 1:80)</li> <li>Absence of sepsis, cocaine use and shock at inclusion and use of new hepatotoxic drugs as a probable cause for liver injury during the previous 30 days. </li> </ol> <li>Patients older than 18 years</li> <li>Signed informed consent</li> </ol> </p> <p><b>Exclusion criteria</b> <ol> <li>Terminal liver disease (e.g. advanced hepatocellular carcinoma)</li> <li>Patients who are pregnant or breast-feeding</li> <li>Complete portal vein thrombosis (PVT)</li> <li>Previous liver transplant recipient</li> </ol> </p> <p><b>Alcoholic liver disease with compensated never-decompensated liver disease (Early ASH)</b></p> <p><b>Inclusion criteria</b> <ol> <li>Patients diagnosed with an alcohol use disorder identification test (AUDIT) total scores of 8 or more <b>OR</b> Patients with a score lower than 8 in the AUDIT test but for whom there is a high suspicion of current or recent (within one year) AUD based on medical history, self-reported history of excessive alcohol use, stigmata of alcohol use on physical exam, liver chemistry abnormalities, or alcohol-induced organ involvement other than decompensated liver disease.</li> <li>Patients who admit having a persistent alcohol intake of more than 40 g/daily for women and 60 g/daily for men.</li> <li>18 years of age or older</li> <li>Signed informed consent</li> <li>Any stage of liver disease: from simple elevation of transaminases to any METAVIR or Ishack score assess by liver biopsy or by any validated non-invasive methods (Fibroscan&#174;, Fibrotest&#174;, Fibrosis-4&#174;). Patients without a pre-existent liver fibrosis assessment for whom there is a high suspicion of liver disease according to clinical and/or analytic and/or radiological criteria will also be included.</li> </ol> </p> <p><b>Exclusion criteria</b> <ol> <li>Patients with a past history of decompensated advanced liver disease (i.e. jaundice episodes, ascites, hepatic encephalopathy, variceal bleeding, hepatorenal syndrome) or known hepatocellular carcinoma.</li> <li>Patients with severe extrahepatic disease or terminal illness</li> <li>Patients who are pregnant or breast-feeding</li> </ol> </p> <p>These groups were compared with fragments of non-diseased human livers (N=10), patients with non-alcoholic fatty liver disease (NAFLD) according to Keiner&#39;s Crieria and without alcohol abuse (N=9) and from patients with non-cirrhotic HCV infection (N=10) and compensated HCV-related cirrhosis (N=9).</p>",
+    "study_design": "Case Set",
+    "primary_disease": "Hepatitis, Alcoholic",
+    "study_url": [],
+    "gene": [
+      "HNF4A",
+      "PPARG",
+      "TGFB1"
+    ],
+    "disease": [
+      "Liver Cirrhosis, Alcoholic",
+      "Fatty Liver, Alcoholic",
+      "Liver Diseases, Alcoholic"
+    ],
+    "clinical_trial": [],
+    "reference": [],
+    "study_type": [
+      "Case Set"
+    ],
+    "attribution": [
+      {
+        "title": "Principal Investigator",
+        "name": "Ramon Bataller, MD",
+        "institute": "University of Pittsburgh, Pittsburgh, PA, USA"
+      },
+      {
+        "title": "InTEAM Consortium",
+        "name": "All members of InTEAM Consortium",
+        "institute": ""
+      },
+      {
+        "title": "Funding Source",
+        "name": "U01AA021908",
+        "institute": "National Institute on Alcohol Abuse and Alcoholism, National Institutes of Health, Bethesda, MD, USA"
+      }
+    ],
+    "access_key": "LaWRmXMItqDynWBO",
+    "full_phs": "phs001807.v1.p1"
+  }
+]

@@ -1,0 +1,129 @@
+======================================================================
+  INS Data Loading Validation Report
+  Generated: 2026-12-11 08:32:16
+======================================================================
+
+AT-A-GLANCE
+----------------------------------------------------------------------
+  Total TSV files expected: 22
+  Total node types: 7
+
+EXPECTED LOAD COUNTS
+----------------------------------------------------------------------
+  type               row_count   unique_ids
+  program                  195          195
+  resource                 272          272
+  dataset               16,559       16,559
+  project                3,026        2,997
+  grant                 16,704       16,704
+  publication           89,755       66,930
+  file                      82           82
+  -----------------------------------------
+  Total Records        126,593      103,739
+
+COUNT BY FILE AND DATASET REPOSITORY
+----------------------------------------------------------------------
+  type          filename                                 dataset_source_repo  row_count  unique_ids
+  Programs      program.tsv                              NA                         195         195
+  Projects      project.tsv                              NA                       3,026       2,997
+  Grants        grant.tsv                                NA                      16,704      16,704
+  Publications  publication.tsv                          NA                      89,755      66,930
+  Filedata      ctd2_filedata.tsv                        NA                          82          82
+  Resources     resources_2026-12-10_processed.tsv       NA                         272         272
+  Datasets      cedcd_datasets_curated.tsv               CEDCD                       67          67
+  Datasets      dbgap_subset_clones.tsv                  CRDC                       102         102
+  Datasets      ctd2_datasets_curated.tsv                CTD² Network                98          98
+  Datasets      dataverse_datasets.tsv                   Dataverse                   48          48
+  Datasets      dbgap_datasets_merged_curated_clean.tsv  dbGaP                    1,215       1,215
+  Datasets      dceg_datasets_curated_clean.tsv          DCEG Cohorts                34          34
+  Datasets      dctd_datasets_curated_clean.tsv          DCTD Datasets               13          13
+  Datasets      dryad_datasets.tsv                       Dryad                      458         458
+  Datasets      dbgap_subset_clones.tsv                  GDC                         98          98
+  Datasets      geo_datasets.tsv                         GEO                      8,469       8,469
+  Datasets      mendeley_datasets_clean.tsv              Mendeley Data               39          39
+  Datasets      nccr_datasets_curated_clean.tsv          NCCR Data Platform           8           8
+  Datasets      figshare_datasets_clean.tsv              NIH Figshare                23          23
+  Datasets      sra_datasets.tsv                         SRA                      5,147       5,147
+  Datasets      tcia_datasets.tsv                        TCIA                       293         293
+  Datasets      vivli_datasets.tsv                       Vivli                       15          15
+  Datasets      zenodo_datasets.tsv                      Zenodo                     432         432
+
+CONFIGURED VERSIONS
+----------------------------------------------------------------------
+  Programs
+    ICITE_VERSION: 2026-09
+    OVERRIDE_DATE: 2026-10-16
+    QUALTRICS_TYPE: manual_fix
+    QUALTRICS_VERSION: 2026-10-15
+    TIMESTAMP: gathered-2026-10-16
+  Datasets
+    CEDCD_VERSION: 2025-04-24
+    CTD2_VERSION: 2025-12-01
+    DATAVERSE_VERSION: 2026-12-09
+    DBGAP_CSV_VERSION: 2026-10-02
+    DBGAP_PREVIOUS_VERSION: 2026-03-09
+    DCEG_COHORTS_VERSION: 2026-10-19
+    DCTD_VERSION: 2026-10-14
+    DRYAD_VERSION: 2026-12-03
+    IOTN_CATALOG_VERSION: 20261124
+    MENDELEY_VERSION: 2026-12-09
+    NCCR_VERSION: 2026-10-06
+    NIH_FIGSHARE_VERSION: 2026-12-07
+    TCIA_VERSION: 2026-12-03
+    VIVLI_VERSION: 2026-12-10
+    ZENODO_VERSION: 2026-12-08
+  Resources
+    RESOURCES_VERSION: None
+  Filedata
+    CTD2_VERSION: 2025-12-01
+
+CONFIGURED INPUT FILES
+----------------------------------------------------------------------
+  Programs:                     data\02_output\2026-10-15\gathered-2026-10-16\program.tsv
+  Projects:                     data\02_output\2026-10-15\gathered-2026-10-16\project.tsv
+  Grants:                       data\02_output\2026-10-15\gathered-2026-10-16\grant.tsv
+  Publications:                 data\02_output\2026-10-15\gathered-2026-10-16\publication.tsv
+  Filedata:                     data\02_output\ctd2\2025-12-01\ctd2_filedata.tsv
+  Resources:                    data\02_output\resources\resources_2026-12-10_processed.tsv
+  Datasets/CEDCD:               data\02_output\cedcd\2025-04-24\cedcd_datasets_curated.tsv
+  Datasets/CRDC, GDC:           data\02_output\dbgap\2026-10-02\dbgap_subset_clones.tsv
+  Datasets/CTD² Network:        data\02_output\ctd2\2025-12-01\ctd2_datasets_curated.tsv
+  Datasets/Dataverse:           data\02_output\dataverse\2026-12-09\dataverse_datasets.tsv
+  Datasets/dbGaP:               data\02_output\dbgap\2026-10-02\dbgap_datasets_merged_curated_clean.tsv
+  Datasets/DCEG Cohorts:        data\02_output\dceg_cohorts\2026-10-19\dceg_datasets_curated_clean.tsv
+  Datasets/DCTD Datasets:       data\02_output\dctd\2026-10-14\dctd_datasets_curated_clean.tsv
+  Datasets/Dryad:               data\02_output\dryad\2026-12-03\dryad_datasets.tsv
+  Datasets/GEO:                 data\02_output\2026-10-15\gathered-2026-10-16\geo_datasets.tsv
+  Datasets/Mendeley Data:       data\02_output\mendeley\2026-12-09\mendeley_datasets_clean.tsv
+  Datasets/NCCR Data Platform:  data\02_output\nccr\2026-10-06\nccr_datasets_curated_clean.tsv
+  Datasets/NIH Figshare:        data\02_output\nih_figshare\2026-12-07\figshare_datasets_clean.tsv
+  Datasets/SRA:                 data\02_output\2026-10-15\gathered-2026-10-16\sra_datasets.tsv
+  Datasets/TCIA:                data\02_output\tcia\2026-12-03\tcia_datasets.tsv
+  Datasets/Vivli:               data\02_output\vivli\2026-12-10\vivli_datasets.tsv
+  Datasets/Zenodo:              data\02_output\zenodo\2026-12-08\zenodo_datasets.tsv
+
+LOAD IDENTIFIER COLUMNS
+----------------------------------------------------------------------
+  Programs: program_id
+  Resources: resource_uuid
+  Datasets: dataset_uuid
+  Projects: project_id
+  Grants: grant_id
+  Publications: pmid
+  Filedata: file_id
+
+ISSUES
+----------------------------------------------------------------------
+  None. All configured files counted.
+
+NOTES
+----------------------------------------------------------------------
+row_count: TSV data rows, including duplicate IDs; excludes headers.
+unique_ids: distinct nonblank load IDs within each file/repository group.
+Top-level unique_ids sums file-level distinct counts, not group counts.
+Duplicates across files (including subset clones) remain in totals.
+Total node types counts the distinct configured load types.
+Blank IDs are excluded from unique_ids, not row_count.
+Compare these counts manually with actual counts after loading.
+
+Status: COMPLETE - expected counts ready for manual comparison.

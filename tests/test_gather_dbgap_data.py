@@ -6,6 +6,7 @@ Pytest test suite for the gather_dbgap_data.py module.
 """
 
 import os
+import traceback
 
 import pandas as pd
 import pytest
@@ -353,6 +354,59 @@ class TestGetDbgapApiDataMocked:
 
         assert "error" in result
         assert result["error"]["response_code"] == 502
+
+    @pytest.mark.parametrize("api_type, endpoint", [
+        ("sstr_summary", "summary"),
+        ("sstr_subjects", "subjects"),
+    ])
+    def test_recaptcha_challenge_reports_programmatic_access_issue(
+            self, api_type, endpoint):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.headers = {"Content-Type": "text/html; charset=utf-8"}
+        mock_response.text = (
+            '<!doctype html><html><head><base href="https://www.google.com/'
+            'recaptcha/challengepage/"></head></html>'
+        )
+
+        with patch("modules.gather_dbgap_data.requests.get",
+                   return_value=mock_response):
+            with pytest.raises(RuntimeError) as exc_info:
+                get_dbgap_api_data("phs001115", api_type)
+
+        message = str(exc_info.value)
+        assert f"dbGaP {api_type} returned non-JSON data for phs001115" in message
+        assert "HTTP 200; Content-Type: text/html; charset=utf-8" in message
+        assert (f"https://www.ncbi.nlm.nih.gov/gap/sstr/api/v1/study/"
+                f"phs001115/{endpoint}") in message
+        assert "reCAPTCHA browser-verification challenge" in message
+        assert "requests cannot execute the browser verification" in message
+        assert "contact NCBI" in message
+        assert "<!doctype html>" not in message
+        assert "JSONDecodeError" not in "".join(
+            traceback.format_exception(exc_info.value))
+
+    @pytest.mark.parametrize("status, headers, body", [
+        (503, {"Content-Type": "text/html"}, "<html>Service unavailable</html>"),
+        (200, {}, "{malformed json"),
+    ])
+    def test_other_non_json_responses_are_not_reported_as_recaptcha(
+            self, status, headers, body):
+        mock_response = MagicMock()
+        mock_response.status_code = status
+        mock_response.headers = headers
+        mock_response.text = body
+
+        with patch("modules.gather_dbgap_data.requests.get",
+                   return_value=mock_response):
+            with pytest.raises(RuntimeError) as exc_info:
+                get_dbgap_api_data("phs001115", "sstr_summary")
+
+        message = str(exc_info.value)
+        assert f"HTTP {status}" in message
+        assert f"Content-Type: {headers.get('Content-Type', 'not provided')}" in message
+        assert "non-JSON" in message
+        assert "reCAPTCHA" not in message
 
     def test_invalid_api_type_raises(self):
         with pytest.raises(ValueError, match="Invalid 'api_type'"):

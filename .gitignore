@@ -9,6 +9,7 @@ notebooks/*
 .coverage
 cov.xml
 .pytest_cache/
+.DS_Store
 
 # Private
 .env
@@ -21,6 +22,13 @@ data/01_intermediate/*/gathered-*/temp_pubmed_chunkfiles/
 data/01_intermediate/*/gathered-*/geo_ftp_metadata.json
 data/01_intermediate/*/gathered-*/geo_metadata.json
 data/01_intermediate/*/gathered-*/sra_batches/
+data/01_intermediate/zenodo/*/zenodo_search_results.json
+data/01_intermediate/dataverse/*/dataverse_search_results.json
+data/01_intermediate/dataverse/*/published_versions/
+
+# Backup/development data
+data/01_intermediate/iotn/*/backup/
+data/01_intermediate/iotn/*/.iotn-dbgap-*/
 
 # Archived old data
 archive

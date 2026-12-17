@@ -26,11 +26,34 @@ DBGAP_PREVIOUS_VERSION = "2026-03-09"
 # Version of CEDCD cohort metadata CSV
 CEDCD_VERSION = "2025-04-24"        # <-- CHANGE VERSION HERE
 
+# Version of Vivli search results CSV (download date)
+VIVLI_VERSION = "2026-12-10"        # <-- CHANGE VERSION HERE
+
+# Version of Dryad API search results (date gathered). Raw results are reused
+# for the same version. Set a new date to gather fresh results from the API
+DRYAD_VERSION = "2026-12-03"        # <-- CHANGE VERSION HERE
+
+# Date of the TCIA / DataCite API snapshot
+TCIA_VERSION = "2026-12-03"         # <-- CHANGE VERSION HERE
+
+# Version of Zenodo API search results (date gathered). Raw results are reused
+# for the same version. Set a new date to gather fresh results from the API
+ZENODO_VERSION = "2026-12-08"       # <-- CHANGE VERSION HERE
+
+# Date of the Harvard Dataverse search and published metadata snapshot
+DATAVERSE_VERSION = "2026-12-09"    # <-- CHANGE VERSION HERE
+
 # Version of CTD^2 datasets. Not expected to change
 CTD2_VERSION = "2025-12-01"
 
 # Version of DCEG Cohorts curated dataset
 DCEG_COHORTS_VERSION = "2026-10-19"    # <-- CHANGE VERSION HERE
+
+# Version of NIH Figshare curated dataset
+NIH_FIGSHARE_VERSION = "2026-12-07"    # <-- CHANGE VERSION HERE
+
+# Version of Mendeley Data curated dataset
+MENDELEY_VERSION = "2026-12-09"        # <-- CHANGE VERSION HERE
 
 # Version of NCCR curated dataset
 NCCR_VERSION = "2026-10-06"            # <-- CHANGE VERSION HERE
@@ -495,6 +518,87 @@ COLUMN_CONFIGS = {
         'list_like_cols': ['dataset_pmid', 'funding_source',],
         'html_tag_cols': None
     },
+    'dryad_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'PI_name': 'PI_name',
+            'GPA': 'GPA',
+            'dataset_doc': 'dataset_doc',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'limitations_for_reuse': 'limitations_for_reuse',
+            'assay_method': 'assay_method',
+            'study_type': 'study_type',
+            'primary_disease': 'primary_disease',
+            'participant_count': 'participant_count',
+            'sample_count': 'sample_count',
+            'study_links': 'study_links',
+            'related_genes': 'related_genes',
+            'related_diseases': 'related_diseases',
+            'related_terms': 'related_terms',
+        },
+        'list_like_cols': ['PI_name', 'dataset_doc', 'dataset_pmid',
+                           'funding_source', 'study_links', 'related_terms'],
+        # Titles can contain <em> tags. Abstracts keep HTML like dbGaP
+        'html_tag_cols': ['dataset_title'],
+    },
+    'tcia_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {col: col for col in (
+            'type', 'dataset_uuid', 'dataset_source_repo', 'dataset_title',
+            'description', 'dataset_source_id', 'dataset_source_url', 'PI_name',
+            'GPA', 'dataset_doc', 'dataset_pmid', 'funding_source', 'release_date',
+            'limitations_for_reuse', 'assay_method', 'study_type', 'primary_disease',
+            'participant_count', 'sample_count', 'study_links', 'related_genes',
+            'related_diseases', 'related_terms',
+        )},
+        'list_like_cols': ['PI_name', 'dataset_pmid', 'funding_source',
+                           'limitations_for_reuse', 'assay_method',
+                           'related_diseases', 'related_terms'],
+        'int_cols': ['participant_count', 'sample_count'],
+    },
+    'zenodo_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {col: col for col in (
+            'type', 'dataset_uuid', 'dataset_source_repo', 'dataset_title',
+            'description', 'dataset_source_id', 'dataset_source_url', 'PI_name',
+            'GPA', 'dataset_doc', 'dataset_pmid', 'funding_source', 'release_date',
+            'limitations_for_reuse', 'assay_method', 'study_type', 'primary_disease',
+            'participant_count', 'sample_count', 'study_links', 'related_genes',
+            'related_diseases', 'related_terms',
+        )},
+        'list_like_cols': ['PI_name', 'dataset_doc', 'dataset_pmid',
+                           'funding_source', 'limitations_for_reuse',
+                           'study_links', 'related_terms'],
+        # Descriptions keep sanitized HTML like Dryad and TCIA
+        'html_tag_cols': ['dataset_title'],
+    },
+    'dataverse_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {col: col for col in (
+            'type', 'dataset_uuid', 'dataset_source_repo', 'dataset_title',
+            'description', 'dataset_source_id', 'dataset_source_url', 'PI_name',
+            'GPA', 'dataset_doc', 'dataset_pmid', 'funding_source', 'release_date',
+            'limitations_for_reuse', 'assay_method', 'study_type', 'primary_disease',
+            'participant_count', 'sample_count', 'study_links', 'related_genes',
+            'related_diseases', 'related_terms',
+        )},
+        'list_like_cols': ['PI_name', 'dataset_doc', 'dataset_pmid', 'funding_source',
+                           'assay_method', 'study_type', 'study_links', 'related_terms'],
+        'html_tag_cols': ['dataset_title'],
+    },
     'cedcd_dataset': {
         'node_id': 'dataset_uuid',
         'link_id': None,
@@ -529,6 +633,42 @@ COLUMN_CONFIGS = {
         },
         'list_like_cols': None,
         'html_tag_cols': None
+    },
+    'vivli_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'PI_name': 'PI_name',
+            'GPA': 'GPA',
+            'dataset_doc': 'dataset_doc',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'limitations_for_reuse': 'limitations_for_reuse',
+            'assay_method': 'assay_method',
+            'study_type': 'study_type',
+            'primary_disease': 'primary_disease',
+            'participant_count': 'participant_count',
+            'sample_count': 'sample_count',
+            'study_links': 'study_links',
+            'related_genes': 'related_genes',
+            'related_diseases': 'related_diseases',
+            'related_terms': 'related_terms',
+            'dataset_minimum_age_at_baseline': 'dataset_minimum_age_at_baseline',
+            'dataset_maximum_age_at_baseline': 'dataset_maximum_age_at_baseline',
+        },
+        'list_like_cols': ['study_links', 'related_diseases', 'related_terms'],
+        'html_tag_cols': None,
+        'int_cols': ['participant_count',
+                     'dataset_minimum_age_at_baseline',
+                     'dataset_maximum_age_at_baseline'],
     },
     'dceg_dataset': {
         'node_id': 'dataset_uuid',
@@ -570,6 +710,63 @@ COLUMN_CONFIGS = {
                      'dataset_year_enrollment_ended',
                      'dataset_minimum_age_at_baseline',
                      'dataset_maximum_age_at_baseline'],
+    },
+    'nih_figshare_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'institute': 'institute',
+            'PI_name': 'PI_name',
+            'POC_name': 'POC_name',
+            'POC_email': 'POC_email',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'assay_method': 'assay_method',
+            'primary_disease': 'primary_disease',
+            'related_terms': 'related_terms',
+        },
+        'list_like_cols': ['PI_name', 'POC_name', 'dataset_pmid',
+                           'funding_source', 'assay_method',
+                           'primary_disease', 'related_terms'],
+        'html_tag_cols': None,
+    },
+    'mendeley_dataset': {
+        'node_id': 'dataset_uuid',
+        'link_id': None,
+        'keep_and_rename': {
+            'type': 'type',
+            'dataset_uuid': 'dataset_uuid',
+            'dataset_source_repo': 'dataset_source_repo',
+            'dataset_title': 'dataset_title',
+            'description': 'description',
+            'dataset_source_id': 'dataset_source_id',
+            'dataset_source_url': 'dataset_source_url',
+            'institute': 'institute',
+            'PI_name': 'PI_name',
+            'POC_name': 'POC_name',
+            'POC_email': 'POC_email',
+            'dataset_pmid': 'dataset_pmid',
+            'funding_source': 'funding_source',
+            'release_date': 'release_date',
+            'assay_method': 'assay_method',
+            'primary_disease': 'primary_disease',
+            'related_genes': 'related_genes',
+            'related_terms': 'related_terms',
+            'study_links': 'study_links',
+        },
+        'list_like_cols': ['PI_name', 'POC_name', 'dataset_pmid',
+                           'funding_source', 'assay_method',
+                           'primary_disease', 'related_genes', 'related_terms',
+                           'study_links'],
+        'html_tag_cols': None,
     },
     'nccr_dataset': {
         'node_id': 'dataset_uuid',
@@ -806,6 +1003,43 @@ SRA_OUTPUT_CURATED_CLEANED = OUTPUT_GATHERED_DIR +"/"+ "sra_datasets_curated_cle
 SRA_DROPPED_STUDIES_PATH = REPORTS_GATHERED_DIR +"/"+ "sra_dropped_studies.csv"
 
 
+# IOTN DATA CATALOG
+# Run apply_iotn_catalog_tags.py after packaging to gather additional studies and
+# save an IOTN-only overlay. Later packaging reuses it at the source TSV writers.
+
+# Version (date) of the curated IOTN tags CSV. Must match the input filename suffix
+IOTN_CATALOG_VERSION = "20261124"      # <-- CHANGE VERSION HERE
+
+# IOTN Data Sharing Catalog source. Not added to study_links; used only to recognize
+# outputs tagged by earlier releases when the overlay is missing
+IOTN_CATALOG_URL = "https://www.iotnmoonshot.org/en/resources/data-sharing-catalog"
+
+# IOTN inputs
+IOTN_INPUT_DIR = INPUT_DIR + "iotn/"
+
+# Hand-curated, one row per dbGaP/GEO/SRA study (see README "Apply IOTN Catalog Tags").
+# Columns: dataset_source_repo, dataset_source_id, related_terms, primary_disease,
+# related_diseases, assay_method
+IOTN_TAGS_CSV = IOTN_INPUT_DIR + "INS_IOTNCatalog_tags_" + IOTN_CATALOG_VERSION + ".csv"
+
+# dbGaP Advanced Search CSV download that includes the IOTN dbGaP studies missing from INS.
+# Needed only when additional dbGaP studies exist. Extra rows are ignored
+IOTN_ADDITIONAL_DBGAP_CSV = IOTN_INPUT_DIR + "dbgap_additional_studies_" + IOTN_CATALOG_VERSION + ".csv"
+
+# Retained IOTN-only metadata in packaged schema, before adding tags.
+# Copy the overlay forward when changing the catalog version to preserve UUIDs.
+IOTN_INTERMED_DIR = INTERMED_DIR + "iotn/" + IOTN_CATALOG_VERSION + "/"
+IOTN_OVERLAY_PATH = IOTN_INTERMED_DIR + "iotn_overlay.tsv"
+IOTN_BACKUP_DIR = IOTN_INTERMED_DIR + "backup/"
+
+# IOTN reports
+IOTN_REPORTS_DIR = "reports/iotn/" + IOTN_CATALOG_VERSION + "/"
+IOTN_COVERAGE_REPORT = IOTN_REPORTS_DIR + "iotn_coverage.csv"
+IOTN_CHANGES_REPORT = IOTN_REPORTS_DIR + "iotn_changes.csv"
+IOTN_DBGAP_API_ERRORS = IOTN_REPORTS_DIR + "api_errors_study_metadata.csv"
+IOTN_DBGAP_SSTR_ERRORS = IOTN_REPORTS_DIR + "api_errors_sstr.csv"
+
+
 # CEDCD
 
 # CEDCD input file provided by CEDCD team 
@@ -818,7 +1052,140 @@ CEDCD_INTERMED_CSV = CEDCD_INTERMED_DIR + "cedcd_datasets.csv"
 # CEDCD outputs
 CEDCD_OUTPUT_DIR = OUTPUT_DIR + "cedcd/" + CEDCD_VERSION + "/"
 CEDCD_OUTPUT_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets.tsv"
+CEDCD_OUTPUT_CURATED_PATH = CEDCD_OUTPUT_DIR + "cedcd_datasets_curated.tsv"
 
+
+# VIVLI
+
+# Curated Vivli search results CSV from https://search.vivli.org/
+# Filename date matches VIVLI_VERSION without dashes
+VIVLI_INPUT_CSV = (INPUT_DIR + "vivli/" + "vivli_raw_datasets_"
+                   + VIVLI_VERSION.replace("-", "") + ".csv")
+
+# Vivli intermediates
+VIVLI_INTERMED_DIR = INTERMED_DIR + "vivli/" + VIVLI_VERSION + "/"
+VIVLI_INTERMED_CSV = VIVLI_INTERMED_DIR + "vivli_datasets.csv"
+
+# Vivli outputs
+VIVLI_OUTPUT_DIR = OUTPUT_DIR + "vivli/" + VIVLI_VERSION + "/"
+VIVLI_OUTPUT_PATH = VIVLI_OUTPUT_DIR + "vivli_datasets.tsv"
+
+
+# DRYAD
+
+# Dryad API search. No input file is needed; the search is fully defined here
+DRYAD_API_URL = "https://datadryad.org/api/v2/search"
+DRYAD_ORG_ROR = "https://ror.org/01cwqze88"     # National Institutes of Health
+DRYAD_SEARCH_TERM = "Cancer"
+DRYAD_PER_PAGE = 100                            # Maximum page size allowed by the API
+
+# The org filter matches datasets funded by any NIH institute. Set True to keep
+# only datasets with a National Cancer Institute funder (ROR or name match) or
+# an NCI award number
+DRYAD_NCI_FUNDED_ONLY = False
+DRYAD_NCI_ROR = "https://ror.org/040gcmg81"     # National Cancer Institute
+
+# Descriptive User-Agent sent with every Dryad request
+DRYAD_USER_AGENT = ("INS-Data/2.x "
+                    "(Cancer dataset gathering for NIH/NCI; "
+                    "+https://github.com/CBIIT/INS-Data)")
+
+# Dryad intermediates
+DRYAD_INTERMED_DIR = INTERMED_DIR + "dryad/" + DRYAD_VERSION + "/"
+DRYAD_RAW_JSON_PATH = DRYAD_INTERMED_DIR + "dryad_search_results.json"
+DRYAD_PMID_MAPPING_PATH = DRYAD_INTERMED_DIR + "dryad_pmid_mapping.csv"
+DRYAD_INTERMED_CSV = DRYAD_INTERMED_DIR + "dryad_datasets.csv"
+
+# Dryad outputs
+DRYAD_OUTPUT_DIR = OUTPUT_DIR + "dryad/" + DRYAD_VERSION + "/"
+DRYAD_OUTPUT_PATH = DRYAD_OUTPUT_DIR + "dryad_datasets.tsv"
+
+# TCIA is gathered independently of the Qualtrics workflow.
+TCIA_INTERMED_DIR = INTERMED_DIR + "tcia/" + TCIA_VERSION + "/"
+TCIA_INTERMED_CSV = TCIA_INTERMED_DIR + "tcia_datasets.csv"
+TCIA_OUTPUT_PATH = OUTPUT_DIR + "tcia/" + TCIA_VERSION + "/tcia_datasets.tsv"
+TCIA_API_ERRORS = "reports/tcia/" + TCIA_VERSION + "/api_errors.csv"
+
+
+# ZENODO
+
+# Zenodo Records API search. No input file is needed; the search is fully defined here
+ZENODO_API_URL = "https://zenodo.org/api/records"
+ZENODO_SEARCH_QUERY = '"National Cancer Institute"'    # Exact phrase search
+ZENODO_RESOURCE_TYPE = "dataset"
+ZENODO_SORT = "mostrecent"                             # Stable order while paging
+
+# Anonymous requests allow 25 records per page. An optional ZENODO_API_TOKEN
+# in .env is sent as a Bearer token and allows 100 records per page
+ZENODO_PER_PAGE = 25
+ZENODO_PER_PAGE_WITH_TOKEN = 100
+
+# The phrase search also matches non-US institutes with similar names. Set True
+# to keep only datasets with an NCI funder or NCI award number, or a creator
+# affiliated with the US National Cancer Institute
+ZENODO_NCI_RELATED_ONLY = False
+ZENODO_NCI_ROR = "040gcmg81"     # National Cancer Institute. Zenodo omits https://ror.org/
+
+# Define specific Zenodo record IDs to exclude with an optional reason.
+# A blank reason is recorded as "custom_exclusion". IDs missing from the search
+# results or already excluded by another quality check are noted and ignored
+CUSTOM_EXCLUSIONS = {
+    '13785527': 'empty_test_dataset',
+}
+
+# Descriptive User-Agent sent with every Zenodo request
+ZENODO_USER_AGENT = ("INS-Data/2.x "
+                     "(Cancer dataset gathering for NIH/NCI; "
+                     "+https://github.com/CBIIT/INS-Data)")
+
+# Zenodo intermediates
+ZENODO_INTERMED_DIR = INTERMED_DIR + "zenodo/" + ZENODO_VERSION + "/"
+ZENODO_RAW_JSON_PATH = ZENODO_INTERMED_DIR + "zenodo_search_results.json"
+ZENODO_PMID_MAPPING_PATH = ZENODO_INTERMED_DIR + "zenodo_pmid_mapping.csv"
+ZENODO_INTERMED_CSV = ZENODO_INTERMED_DIR + "zenodo_datasets.csv"
+ZENODO_EXCLUSIONS_CSV = ZENODO_INTERMED_DIR + "zenodo_excluded_records.csv"
+
+# Zenodo outputs
+ZENODO_OUTPUT_DIR = OUTPUT_DIR + "zenodo/" + ZENODO_VERSION + "/"
+ZENODO_OUTPUT_PATH = ZENODO_OUTPUT_DIR + "zenodo_datasets.tsv"
+
+# HARVARD DATAVERSE
+
+# Harvard Dataverse Native API. No input file is needed; the search is fully defined here
+DATAVERSE_API_URL = "https://dataverse.harvard.edu/api/v1"
+
+# Harvard Dataverse dataset landing page, opened by persistent ID
+DATAVERSE_DATASET_URL = "https://dataverse.harvard.edu/dataset.xhtml"
+
+# Search API parameters. The saved search records these settings, so changing
+# them requires a new DATAVERSE_VERSION
+DATAVERSE_SEARCH_PARAMS = {
+    'q': '"National Cancer Institute"',  # Exact phrase search
+    'type': 'dataset',
+    'subtree': 'harvard',                # Root collection and its child collections
+    # Only datasets hosted by Harvard Dataverse. Harvested records redirect to
+    # their source repository, so they have no Harvard Dataverse page
+    'fq': 'metadataSource:"Harvard Dataverse"',
+    'sort': 'score',
+    'order': 'desc',
+    'per_page': 100,                     # Maximum page size allowed by the API
+}
+
+# Descriptive User-Agent sent with every Dataverse and PubMed request
+DATAVERSE_USER_AGENT = ("INS-Data/2.x "
+                        "(Cancer dataset gathering for NIH/NCI; "
+                        "+https://github.com/CBIIT/INS-Data)")
+
+# Dataverse intermediates
+DATAVERSE_INTERMED_DIR = INTERMED_DIR + "dataverse/" + DATAVERSE_VERSION + "/"
+DATAVERSE_RAW_JSON_PATH = DATAVERSE_INTERMED_DIR + "dataverse_search_results.json"
+DATAVERSE_VERSIONS_DIR = DATAVERSE_INTERMED_DIR + "published_versions/"
+DATAVERSE_PMID_MAPPING_PATH = DATAVERSE_INTERMED_DIR + "dataverse_pmid_mapping.csv"
+DATAVERSE_INTERMED_CSV = DATAVERSE_INTERMED_DIR + "dataverse_datasets.csv"
+
+# Dataverse outputs
+DATAVERSE_OUTPUT_DIR = OUTPUT_DIR + "dataverse/" + DATAVERSE_VERSION + "/"
+DATAVERSE_OUTPUT_PATH = DATAVERSE_OUTPUT_DIR + "dataverse_datasets.tsv"
 
 # CTD^2
 
@@ -848,6 +1215,18 @@ DCEG_CURATED_INTERMED_PATH = DCEG_INTERMED_DIR + "dceg_datasets_curated.tsv"
 DCEG_OUTPUT_DIR = OUTPUT_DIR + "dceg_cohorts/" + DCEG_COHORTS_VERSION + "/"
 DCEG_OUTPUT_PATH = DCEG_OUTPUT_DIR + "dceg_datasets_curated_clean.tsv"
 
+
+# NIH Figshare (curated only, no gathering pipeline)
+NIH_FIGSHARE_INTERMED_DIR = INTERMED_DIR + "nih_figshare/" + NIH_FIGSHARE_VERSION + "/"
+NIH_FIGSHARE_CURATED_INTERMED_PATH = NIH_FIGSHARE_INTERMED_DIR + "figshare_datasets.tsv"
+NIH_FIGSHARE_OUTPUT_DIR = OUTPUT_DIR + "nih_figshare/" + NIH_FIGSHARE_VERSION + "/"
+NIH_FIGSHARE_OUTPUT_PATH = NIH_FIGSHARE_OUTPUT_DIR + "figshare_datasets_clean.tsv"
+
+# Mendeley Data (curated only, no gathering pipeline)
+MENDELEY_INTERMED_DIR = INTERMED_DIR + "mendeley/" + MENDELEY_VERSION + "/"
+MENDELEY_CURATED_INTERMED_PATH = MENDELEY_INTERMED_DIR + "mendeley_datasets.tsv"
+MENDELEY_OUTPUT_DIR = OUTPUT_DIR + "mendeley/" + MENDELEY_VERSION + "/"
+MENDELEY_OUTPUT_PATH = MENDELEY_OUTPUT_DIR + "mendeley_datasets_clean.tsv"
 
 # NCCR (curated only, no gathering pipeline)
 
@@ -887,6 +1266,78 @@ else:
 
 
 
+# DATA LOADING VALIDATION REPORT
+# Explicit load manifest: count final load files, not every packaging alternative.
+# Report sections follow this order.
+OUTPUT_REPORT_FILES = {
+    "Programs": [PROGRAMS_OUTPUT_PATH],
+    "Resources": [RESOURCES_OUTPUT_PATH],
+    "Datasets": [
+        GEO_OUTPUT_PATH,
+        SRA_OUTPUT_PATH,
+        CEDCD_OUTPUT_CURATED_PATH,
+        CTD2_DATASET_CURATED_LOCKED_PATH,
+        DATAVERSE_OUTPUT_PATH,
+        DBGAP_OUTPUT_CURATED_CLEANED,
+        DBGAP_SUBSET_CLONES_OUTPUT_PATH,
+        DCEG_OUTPUT_PATH,
+        DCTD_OUTPUT_PATH,
+        DRYAD_OUTPUT_PATH,
+        MENDELEY_OUTPUT_PATH,
+        NCCR_OUTPUT_PATH,
+        NIH_FIGSHARE_OUTPUT_PATH,
+        TCIA_OUTPUT_PATH,
+        VIVLI_OUTPUT_PATH,
+        ZENODO_OUTPUT_PATH,
+    ],
+    "Projects": [PROJECTS_OUTPUT_PATH],
+    "Grants": [GRANTS_OUTPUT_PATH],
+    "Publications": [PUBLICATIONS_OUTPUT_PATH],
+    "Filedata": [CTD2_FILE_OUTPUT_PATH],
+}
+OUTPUT_REPORT_ID_COLUMNS = {
+    "Programs": "program_id",
+    "Resources": "resource_uuid",
+    "Datasets": "dataset_uuid",
+    "Projects": "project_id",
+    "Grants": "grant_id",
+    "Publications": "pmid",
+    "Filedata": "file_id",
+}
+OUTPUT_REPORT_VERSION_KEYS = {
+    "Programs": (
+        "ICITE_VERSION",
+        "OVERRIDE_DATE",
+        "QUALTRICS_TYPE",
+        "QUALTRICS_VERSION",
+        "TIMESTAMP",
+    ),
+    "Datasets": (
+        "CEDCD_VERSION",
+        "CTD2_VERSION",
+        "DATAVERSE_VERSION",
+        "DBGAP_CSV_VERSION",
+        "DBGAP_PREVIOUS_VERSION",
+        "DCEG_COHORTS_VERSION",
+        "DCTD_VERSION",
+        "DRYAD_VERSION",
+        "IOTN_CATALOG_VERSION",
+        "MENDELEY_VERSION",
+        "NCCR_VERSION",
+        "NIH_FIGSHARE_VERSION",
+        "TCIA_VERSION",
+        "VIVLI_VERSION",
+        "ZENODO_VERSION",
+    ),
+    "Resources": ("RESOURCES_VERSION",),
+    "Filedata": ("CTD2_VERSION",),
+}
+OUTPUT_REPORT_PATH = (
+    "reports/ins_dataloading_validation/ins_dataloading_validation_report_"
+    + datetime.now().strftime("%Y-%m-%d") + ".txt"
+)
+
+
 # ---
 # URL HEALTH CHECK CONFIGURATION
 # Manually-triggered QA via modules/check_url_health.py
@@ -897,9 +1348,16 @@ URL_HEALTH_TARGETS = {
     # URLs within curated files are high-priority targets for the check
     PROGRAMS_OUTPUT_PATH: ['program_link', 'data_link'],
     # DCEG_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # NIH_FIGSHARE_OUTPUT_PATH: ['dataset_source_url'],
+    # MENDELEY_OUTPUT_PATH: ['dataset_source_url'],
     # NCCR_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # DCTD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CEDCD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # VIVLI_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # DRYAD_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # TCIA_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # ZENODO_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
+    # DATAVERSE_OUTPUT_PATH: ['dataset_source_url', 'study_links'],
     # CTD2_DATASET_OUTPUT_PATH: ['study_links'],
     # RESOURCES_OUTPUT_PATH: ['resource_source_url'],
     # URLs within files with many redundant, templated URLs are omitted by default
